@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CE.app — Central de Estudos TJ-SP 2027</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">CE<span>.app</span></div>
+    <div class="stats">
+      <span title="XP Total">⭐ <b id="stat-xp">0</b></span>
+      <span title="Ofensiva (dias)">🔥 <b id="stat-streak">1</b></span>
+      <span title="Brains (moeda interna)">🧠 <b id="stat-brains">0</b></span>
+      <button class="icon-btn" id="btn-help" title="Legenda dos emojis" aria-label="Legenda dos emojis">❓</button>
+      <button class="icon-btn" id="btn-backup" title="Backup / Restaurar JSON" aria-label="Backup JSON">💾</button>
+    </div>
+  </header>
+
+  <main id="app" class="container"></main>
+
+  <nav class="bottom-nav" aria-label="Navegação principal">
+    <button data-nav="home" title="Home" aria-label="Home">🏠</button>
+    <button data-nav="trilha" title="Trilha" aria-label="Trilha">🧭</button>
+    <button data-nav="decks" title="Decks" aria-label="Decks">🃏</button>
+    <button data-nav="loja" title="Loja de Brains" aria-label="Loja">🛒</button>
+    <button data-nav="resumo" title="Resumo e Exportação" aria-label="Resumo">📊</button>
+  </nav>
+
+  <!-- Modal Legenda -->
+  <div id="modal-help" class="modal hidden">
+    <div class="modal-card">
+      <h3>Legenda Rápida</h3>
+      <ul class="legend-list">
+        <li>🏠 Home / Matérias do Edital</li>
+        <li>🧭 Trilha vertical de estudos</li>
+        <li>🃏 Decks (Flashcards + Deck de Erros)</li>
+        <li>🛒 Loja de recompensas (🧠 Brains)</li>
+        <li>📊 Resumo / Exportar para Planilha</li>
+        <li>⚡ Ritmo (2 alternativas — timing)</li>
+        <li>🎯 Foco (5 alternativas enxutas)</li>
+        <li>🏛️ Simulado VUNESP (pausa a cada 5)</li>
+        <li>💬 Dúvida/Comentário (pausa o tempo)</li>
+        <li>🖍️ Marca-texto persistente na Lei Seca</li>
+      </ul>
+      <button class="btn primary" onclick="closeModal('modal-help')">Fechar</button>
+    </div>
+  </div>
+
+  <!-- Modal Backup -->
+  <div id="modal-backup" class="modal hidden">
+    <div class="modal-card">
+      <h3>💾 Backup &amp; Restauração</h3>
+      <p class="muted">Salve seu progresso (XP, Brains, respostas, comentários e marca-texto da Lei Seca).</p>
+      <div class="btn-row">
+        <button class="btn primary" onclick="downloadBackup()">⬇️ Baixar JSON</button>
+        <label class="btn secondary file-label">
+          ⬆️ Restaurar JSON
+          <input type="file" id="input-restore" accept=".json" onchange="restoreBackup(event)" hidden />
+        </label>
+      </div>
+      <button class="btn ghost" onclick="closeModal('modal-backup')">Fechar</button>
+    </div>
+  </div>
+
+  <script src="data/portugues.js"></script>
+  <script src="data/raciocinio-logico.js"></script>
+  <script src="data/informatica.js"></script>
+  <script src="data/direito.js"></script>
+  <script src="data/decks.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
