@@ -1,54 +1,112 @@
+// app.js — CE.app TJ-SP 2027 (versão funcional, resiliente e integrada a data/decks/*.js)
 const STORAGE_KEY = 'ce_app_tjsp_2027_v1';
 
 const DEFAULT_STATE = {
   xp: 0,
   streak: 1,
+  lastActiveDate: null,
   brains: 0,
   inventory: [],
   answers: {},
   comments: {},
   highlights: {},
   sessions: [],
+  elapsedSeconds: 0,
   lastRoute: '#/'
 };
 
 let state = loadState();
 let activeColor = 'y';
 let timerInterval = null;
-let timerSeconds = 0;
+let timerSeconds = Number(state.elapsedSeconds) || 0;
 let timerRunning = false;
 let timerSubject = '';
+let selectedDeckFilter = 'all';
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? { ...DEFAULT_STATE, ...JSON.parse(raw) } : { ...DEFAULT_STATE };
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      ...DEFAULT_STATE,
+      ...parsed,
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
+      answers: parsed.answers && typeof parsed.answers === 'object' ? parsed.answers : {},
+      comments: parsed.comments && typeof parsed.comments === 'object' ? parsed.comments : {},
+      highlights: parsed.highlights && typeof parsed.highlights === 'object' ? parsed.highlights : {},
+      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : []
+    };
   } catch {
     return { ...DEFAULT_STATE };
   }
 }
 
+function syncStreakOnLoad() {
+  const today = todayKey();
+  if (!state.lastActiveDate) {
+    state.lastActiveDate = today;
+    return;
+  }
+  if (state.lastActiveDate === today) return;
+
+  const prev = new Date(`${state.lastActiveDate}T00:00:00`);
+  const curr = new Date(`${today}T00:00:00`);
+  const diffDays = Math.round((curr - prev) / 86400000);
+
+  if (diffDays === 1) {
+    state.streak = (state.streak || 1) + 1;
+  } else if (diffDays > 1) {
+    const freezeIdx = state.inventory.indexOf('streak_freeze');
+    if (freezeIdx !== -1) {
+      state.inventory.splice(freezeIdx, 1);
+    } else {
+      state.streak = 1;
+    }
+  }
+  state.lastActiveDate = today;
+}
+
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  state.elapsedSeconds = timerSeconds;
+  state.lastActiveDate = todayKey();
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {}
   updateTopStats();
 }
 
 function updateTopStats() {
-  document.getElementById('stat-xp').textContent = state.xp;
-  document.getElementById('stat-streak').textContent = state.streak;
-  document.getElementById('stat-brains').textContent = state.brains;
+  const xpEl = document.getElementById('stat-xp');
+  const streakEl = document.getElementById('stat-streak');
+  const brainsEl = document.getElementById('stat-brains');
+  if (xpEl) xpEl.textContent = state.xp;
+  if (streakEl) streakEl.textContent = state.streak;
+  if (brainsEl) brainsEl.textContent = state.brains;
 }
 
 function closeModal(id) {
-  document.getElementById(id).classList.add('hidden');
+  const el = document.getElementById(id);
+  if (el) el.classList.add('hidden');
 }
 
 function startTimer(subject) {
-  timerSubject = subject;
+  timerSubject = subject || 'Geral';
   if (timerInterval) clearInterval(timerInterval);
   timerRunning = true;
   timerInterval = setInterval(() => {
-    if (timerRunning) timerSeconds++;
+    if (timerRunning) {
+      timerSeconds++;
+      if (timerSeconds % 15 === 0) {
+        state.elapsedSeconds = timerSeconds;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      }
+      const liveEl = document.getElementById('live-timer');
+      if (liveEl) liveEl.textContent = formatTime(timerSeconds);
+    }
   }, 1000);
 }
 
@@ -56,8 +114,9 @@ function pauseTimer() { timerRunning = false; }
 function resumeTimer() { timerRunning = true; }
 
 function formatTime(sec) {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
+  const safe = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
   return `${m}m ${String(s).padStart(2, '0')}s`;
 }
 
@@ -65,22 +124,42 @@ function formatNow() {
   return new Date().toLocaleString('pt-BR');
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function downloadBackup() {
+  saveState();
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `ce_app_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.href = url;
+  a.download = `ce_app_backup_${todayKey()}.json`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function restoreBackup(event) {
-  const file = event.target.files[0];
+  const file = event?.target?.files?.[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
       const data = JSON.parse(e.target.result);
-      state = { ...DEFAULT_STATE, ...data };
+      state = {
+        ...DEFAULT_STATE,
+        ...data,
+        inventory: Array.isArray(data.inventory) ? data.inventory : [],
+        answers: data.answers && typeof data.answers === 'object' ? data.answers : {},
+        comments: data.comments && typeof data.comments === 'object' ? data.comments : {},
+        highlights: data.highlights && typeof data.highlights === 'object' ? data.highlights : {},
+        sessions: Array.isArray(data.sessions) ? data.sessions : []
+      };
+      timerSeconds = Number(state.elapsedSeconds) || 0;
       saveState();
       renderRoute();
       closeModal('modal-backup');
@@ -93,14 +172,14 @@ function restoreBackup(event) {
 }
 
 const MODULES = [
-  { id: 'portugues', path: '#/portugues', title: 'Língua Portuguesa', emoji: '📘', sub: 'Crase, Concordância, Vozes' },
-  { id: 'raciocinio', path: '#/raciocinio', title: 'Raciocínio Lógico', emoji: '🧠', sub: 'MANÉ, De Morgan, Sequências' },
-  { id: 'informatica', path: '#/informatica', title: 'Informática', emoji: '💻', sub: 'Windows, Word, Excel' },
-  { id: 'direito/cf', path: '#/direito/cf', title: 'Constituição Federal', emoji: '🏛️', sub: 'Art. 5º e Lei Seca' },
-  { id: 'direito/dp', path: '#/direito/dp', title: 'Direito Penal', emoji: '⚖️', sub: 'Crimes contra a Adm.' },
-  { id: 'direito/dpp', path: '#/direito/dpp', title: 'Processo Penal', emoji: '📜', sub: 'Prazos e Inquérito' },
-  { id: 'direito/dpc', path: '#/direito/dpc', title: 'Processo Civil', emoji: '📑', sub: 'Atos e Prazos' },
-  { id: 'direito/da', path: '#/direito/da', title: 'Direito Administrativo', emoji: '🏢', sub: 'Improbidade e Estatuto' }
+  { id: 'portugues', path: '#/portugues', title: 'Língua Portuguesa', emoji: '📘', sub: 'Crase, Concordância, Vozes', deckKey: null },
+  { id: 'raciocinio', path: '#/raciocinio', title: 'Raciocínio Lógico', emoji: '🧠', sub: 'MANÉ, De Morgan, Sequências', deckKey: null },
+  { id: 'informatica', path: '#/informatica', title: 'Informática', emoji: '💻', sub: 'Windows, Word, Excel', deckKey: null },
+  { id: 'direito/cf', path: '#/direito/cf', title: 'Constituição Federal', emoji: '🏛️', sub: 'Art. 5º ao 16, 37–41, 92–135', deckKey: 'cf' },
+  { id: 'direito/dp', path: '#/direito/dp', title: 'Direito Penal', emoji: '⚖️', sub: 'Crimes contra a Adm. e Justiça', deckKey: 'dp' },
+  { id: 'direito/dpp', path: '#/direito/dpp', title: 'Processo Penal', emoji: '📜', sub: 'Prazos, Inquérito e JECRIM', deckKey: 'dpp' },
+  { id: 'direito/dpc', path: '#/direito/dpc', title: 'Processo Civil', emoji: '📑', sub: 'Atos, Prazos, JEC e JEFP', deckKey: 'dpc' },
+  { id: 'direito/da', path: '#/direito/da', title: 'Direito Administrativo', emoji: '🏢', sub: 'Improbidade e Lei 10.261/68', deckKey: 'adm' }
 ];
 
 const SHOP_ITEMS = [
@@ -111,47 +190,121 @@ const SHOP_ITEMS = [
 ];
 
 function getDataForRoute(route) {
-  if (route.startsWith('#/portugues')) return window.DATA_PORTUGUES;
-  if (route.startsWith('#/raciocinio')) return window.DATA_RL;
-  if (route.startsWith('#/informatica')) return window.DATA_INFORMATICA;
-  if (route === '#/direito/cf') return window.DATA_DIREITO_CF;
-  if (route.startsWith('#/direito/')) return window.DATA_DIREITO_DP;
+  if (route.startsWith('#/portugues')) return window.DATA_PORTUGUES || null;
+  if (route.startsWith('#/raciocinio')) return window.DATA_RL || null;
+  if (route.startsWith('#/informatica')) return window.DATA_INFORMATICA || null;
+  if (route === '#/direito/cf') return window.DATA_DIREITO_CF || null;
+  if (route === '#/direito/dp') return window.DATA_DIREITO_DP || window.DATA_PENAL || null;
+  if (route === '#/direito/dpp') return window.DATA_DIREITO_DPP || window.DATA_DPP || null;
+  if (route === '#/direito/dpc') return window.DATA_DIREITO_DPC || window.DATA_DPC || null;
+  if (route === '#/direito/da') return window.DATA_DIREITO_ADM || window.DATA_ADM || null;
   return null;
 }
 
+function getAllDecks() {
+  if (typeof window.getAllDeckRoutes === 'function') return window.getAllDeckRoutes();
+  const routes = window.DECK_ROUTES || {};
+  return Object.entries(routes).map(([key, deck]) => ({
+    key,
+    sigla: deck.sigla || key.toUpperCase(),
+    nome: deck.nome || key,
+    leiMae: deck.leiMae || '',
+    cards: Array.isArray(deck.cards) ? deck.cards : []
+  }));
+}
+
+function findQuestionById(id) {
+  const sources = [
+    window.DATA_PORTUGUES, window.DATA_RL, window.DATA_INFORMATICA,
+    window.DATA_DIREITO_CF, window.DATA_DIREITO_DP, window.DATA_DIREITO_DPP,
+    window.DATA_DIREITO_DPC, window.DATA_DIREITO_ADM
+  ].filter(Boolean);
+  for (const src of sources) {
+    for (const bucket of ['ritmo', 'foco', 'simulado']) {
+      const list = Array.isArray(src[bucket]) ? src[bucket] : [];
+      const found = list.find(q => q.id === id);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function getModuleStats(data) {
+  if (!data) return { total: 0, answered: 0, correct: 0 };
+  const all = [
+    ...(Array.isArray(data.ritmo) ? data.ritmo : []),
+    ...(Array.isArray(data.foco) ? data.foco : []),
+    ...(Array.isArray(data.simulado) ? data.simulado : [])
+  ];
+  const answeredList = all.filter(q => state.answers[q.id] !== undefined);
+  const correctList = answeredList.filter(q => state.answers[q.id] === q.correta);
+  return { total: all.length, answered: answeredList.length, correct: correctList.length };
+}
+
 function renderHome() {
+  const deckRoutes = getAllDecks();
+  const totalDeckCards = deckRoutes.reduce((acc, d) => acc + d.cards.length, 0);
+  const totalErrorCards = (window.DATA_DECKS || []).length;
+  const totalAnswered = Object.keys(state.answers).length;
+  const totalCorrect = Object.entries(state.answers).filter(([id, val]) => {
+    const q = findQuestionById(id);
+    return q && val === q.correta;
+  }).length;
+
   return `
     <h2>Central de Estudos TJ-SP 2027</h2>
-    <p class="muted">Escolha uma matéria ou continue de onde parou.</p>
+    <p class="muted">Escolha uma matéria, acesse os 3 modos de questões ou abra os decks de Lei Seca.</p>
     <div class="btn-row">
-      <a class="btn primary" href="${state.lastRoute || '#/portugues'}">▶️ Continuar</a>
-      <a class="btn secondary" href="#/decks">🃏 Deck de Erros (${(window.DATA_DECKS || []).length})</a>
+      <a class="btn primary" href="${escapeHtml(state.lastRoute || '#/portugues')}">▶️ Continuar</a>
+      <a class="btn secondary" href="#/decks">🃏 Decks & Erros (${totalDeckCards} lei seca • ${totalErrorCards} erros)</a>
+    </div>
+    <div class="q-card" style="padding:10px 14px;margin-bottom:12px">
+      <span class="muted">Questões marcadas: <b>${totalAnswered}</b> | Acertos mapeados: <b>${totalCorrect}</b> | Tempo acumulado: <b id="live-timer">${formatTime(timerSeconds)}</b></span>
     </div>
     <div class="grid">
-      ${MODULES.map(m => `
-        <a class="card" href="${m.path}">
-          <span class="emoji">${m.emoji}</span>
-          <strong>${m.title}</strong>
-          <div class="sub">${m.sub}</div>
-        </a>
-      `).join('')}
+      ${MODULES.map(m => {
+        const data = getDataForRoute(m.path);
+        const st = getModuleStats(data);
+        return `
+          <a class="card" href="${m.path}">
+            <span class="emoji">${m.emoji}</span>
+            <strong>${escapeHtml(m.title)}</strong>
+            <div class="sub">${escapeHtml(m.sub)}</div>
+            <div class="sub" style="margin-top:6px">
+              ${data ? `Questões: ${st.answered}/${st.total}` : 'Sem banco de questões carregado'}
+              ${m.deckKey ? ` • Deck ${m.deckKey.toUpperCase()}` : ''}
+            </div>
+          </a>
+        `;
+      }).join('')}
     </div>
   `;
 }
 
 function renderModule(route, data, activeTab = 'teoria') {
-  if (!data) return renderHome();
+  if (!data) {
+    return `
+      <h2>Módulo em preparação</h2>
+      <p class="muted">Não há dados carregados para <code>${escapeHtml(route)}</code>.</p>
+      <a class="btn primary" href="#/">Voltar à Home</a>
+    `;
+  }
   state.lastRoute = route;
   saveState();
-  startTimer(data.title);
+  startTimer(data.title || route);
+
+  const ritmoCount = (data.ritmo || []).length;
+  const focoCount = (data.foco || []).length;
+  const simCount = (data.simulado || []).length;
 
   return `
-    <h2>${data.emoji} ${data.title}</h2>
+    <h2>${escapeHtml(data.emoji || '📘')} ${escapeHtml(data.title || route)}</h2>
+    <p class="muted">Cronômetro ativo: <b id="live-timer">${formatTime(timerSeconds)}</b> (pausa ao abrir dúvida/comentário)</p>
     <div class="tabs">
       <button class="tab-btn ${activeTab === 'teoria' ? 'active' : ''}" onclick="switchTab('${route}', 'teoria')">📖 Teoria & Lei Seca</button>
-      <button class="tab-btn ${activeTab === 'ritmo' ? 'active' : ''}" onclick="switchTab('${route}', 'ritmo')">⚡ Ritmo (2 alt)</button>
-      <button class="tab-btn ${activeTab === 'foco' ? 'active' : ''}" onclick="switchTab('${route}', 'foco')">🎯 Foco (5 alt)</button>
-      <button class="tab-btn ${activeTab === 'simulado' ? 'active' : ''}" onclick="switchTab('${route}', 'simulado')">🏛️ Simulado</button>
+      <button class="tab-btn ${activeTab === 'ritmo' ? 'active' : ''}" onclick="switchTab('${route}', 'ritmo')">⚡ Ritmo (${ritmoCount})</button>
+      <button class="tab-btn ${activeTab === 'foco' ? 'active' : ''}" onclick="switchTab('${route}', 'foco')">🎯 Foco (${focoCount})</button>
+      <button class="tab-btn ${activeTab === 'simulado' ? 'active' : ''}" onclick="switchTab('${route}', 'simulado')">🏛️ Simulado (${simCount})</button>
     </div>
     <div id="module-body">
       ${activeTab === 'teoria' ? renderTeoria(data) : ''}
@@ -164,15 +317,16 @@ function renderModule(route, data, activeTab = 'teoria') {
 
 function switchTab(route, tab) {
   const data = getDataForRoute(route);
-  document.getElementById('app').innerHTML = renderModule(route, data, tab);
+  const app = document.getElementById('app');
+  if (app) app.innerHTML = renderModule(route, data, tab);
 }
 
 function renderTeoria(data) {
-  const lines = data.leiSeca || [];
+  const lines = Array.isArray(data.leiSeca) ? data.leiSeca : [];
   return `
     <div class="q-card">
       <h3>Micro-resumo</h3>
-      <p class="muted">${data.resumo || 'Em breve.'}</p>
+      <p class="muted">${escapeHtml(data.resumo || 'Em breve.')}</p>
     </div>
     <div class="lei-seca">
       <details open>
@@ -183,10 +337,11 @@ function renderTeoria(data) {
           <button class="hl-btn hl-green" onclick="activeColor='g'">Prazo</button>
           <button class="hl-btn hl-clear" onclick="activeColor=''">Limpar</button>
         </div>
-        ${lines.map(item => {
-          const c = state.highlights[item.id] || '';
+        ${lines.map((item, idx) => {
+          const id = item.id || `line-${idx}`;
+          const c = state.highlights[id] || '';
           const cls = c ? `hl-${c}` : '';
-          return `<div class="law-line ${cls}" onclick="toggleHighlight('${item.id}', this)">${item.text}</div>`;
+          return `<div class="law-line ${cls}" onclick="toggleHighlight('${escapeHtml(id)}', this)">${escapeHtml(item.text || item)}</div>`;
         }).join('')}
       </details>
     </div>
@@ -205,38 +360,45 @@ function toggleHighlight(id, el) {
 }
 
 function renderQuestions(list, mode, brainReward) {
-  if (!list.length) return `<p class="muted">Sem questões neste modo ainda. Adicione no arquivo <code>data/</code>.</p>`;
+  if (!Array.isArray(list) || !list.length) {
+    return `<p class="muted">Sem questões neste modo ainda. Adicione no arquivo <code>data/</code>.</p>`;
+  }
   return list.map((q, idx) => {
     const saved = state.answers[q.id];
     const comment = state.comments[q.id] || '';
+    const isAnswered = saved !== undefined;
+    const isCorrect = isAnswered && saved === q.correta;
     const pauseBanner = (mode === 'simulado' && idx > 0 && idx % 5 === 0)
       ? `<div class="exp-box">⏸️ Checkpoint: você chegou à questão ${idx + 1}. Faça uma pausa rápida se precisar!</div>` : '';
+
     return `
       ${pauseBanner}
-      <div class="q-card" id="q-${q.id}">
+      <div class="q-card" id="q-${escapeHtml(q.id)}">
         <div class="q-head">
-          <span>${q.id} • ${q.tema || mode.toUpperCase()}</span>
+          <span>${escapeHtml(q.id)} • ${escapeHtml(q.tema || mode.toUpperCase())}</span>
           <span>+${brainReward} 🧠</span>
         </div>
-        <p>${q.enunciado}</p>
+        <p>${escapeHtml(q.enunciado)}</p>
         <div class="q-opts">
-          ${q.opcoes.map((op, i) => {
+          ${(q.opcoes || []).map((op, i) => {
             let cls = '';
-            if (saved !== undefined) {
+            if (isAnswered) {
               if (i === q.correta) cls = 'correct';
               else if (i === saved) cls = 'wrong';
             }
-            return `<button class="opt-btn ${cls}" onclick="answerQuestion('${q.id}', ${i}, ${q.correta}, ${brainReward}, '${q.tema || mode}')">${op}</button>`;
+            return `<button class="opt-btn ${cls}" onclick="answerQuestion('${escapeHtml(q.id)}', ${i}, ${q.correta}, ${brainReward}, '${escapeHtml(q.tema || mode)}')">${escapeHtml(op)}</button>`;
           }).join('')}
         </div>
         <div class="q-actions">
-          ${saved !== undefined ? `<button class="btn secondary" onclick="toggleExp('${q.id}')">💡 Ver/Ocultar explicação</button>` : ''}
-          <button class="btn secondary" onclick="toggleComment('${q.id}')">💬 Dúvida / Comentário</button>
+          ${isAnswered ? `<button class="btn secondary" onclick="toggleExp('${escapeHtml(q.id)}')">💡 Ver/Ocultar explicação</button>` : ''}
+          <button class="btn secondary" onclick="toggleComment('${escapeHtml(q.id)}')">💬 Dúvida / Comentário</button>
         </div>
-        <div id="exp-${q.id}" class="exp-box" style="display:none">${q.explicacao || ''}</div>
-        <div id="cmt-${q.id}" class="comment-box">
-          <textarea id="txt-${q.id}" placeholder="Anote sua dúvida (o cronômetro pausa enquanto edita)...">${comment}</textarea>
-          <button class="btn primary" style="margin-top:6px" onclick="saveComment('${q.id}')">Salvar anotação</button>
+        <div id="exp-${escapeHtml(q.id)}" class="exp-box" style="display:${isAnswered ? 'block' : 'none'}">
+          <b>${isCorrect ? '✅ Acerto' : '❌ Erro'}:</b> ${escapeHtml(q.explicacao || 'Sem explicação cadastrada.')}
+        </div>
+        <div id="cmt-${escapeHtml(q.id)}" class="comment-box">
+          <textarea id="txt-${escapeHtml(q.id)}" placeholder="Anote sua dúvida (o cronômetro pausa enquanto edita)...">${escapeHtml(comment)}</textarea>
+          <button class="btn primary" style="margin-top:6px" onclick="saveComment('${escapeHtml(q.id)}')">Salvar anotação</button>
         </div>
       </div>
     `;
@@ -261,7 +423,11 @@ function answerQuestion(id, chosen, correct, brainReward, tema) {
       else if (i === chosen) btn.classList.add('wrong');
     });
     const exp = document.getElementById(`exp-${id}`);
-    if (exp) exp.style.display = 'block';
+    if (exp) {
+      const q = findQuestionById(id);
+      exp.innerHTML = `<b>${isOk ? '✅ Acerto' : '❌ Erro'}:</b> ${escapeHtml(q?.explicacao || 'Sem explicação cadastrada.')}`;
+      exp.style.display = 'block';
+    }
   }
 }
 
@@ -293,28 +459,64 @@ function renderTrilha() {
     <h2>🧭 Trilha TJ-SP 2027</h2>
     <p class="muted">Progresso salvo localmente no navegador.</p>
     <div class="grid">
-      ${MODULES.map(m => `<a class="card" href="${m.path}"><strong>${m.emoji} ${m.title}</strong><div class="sub">${m.sub}</div></a>`).join('')}
+      ${MODULES.map(m => {
+        const st = getModuleStats(getDataForRoute(m.path));
+        return `<a class="card" href="${m.path}"><strong>${m.emoji} ${escapeHtml(m.title)}</strong><div class="sub">${escapeHtml(m.sub)}</div><div class="sub" style="margin-top:6px">${st.answered}/${st.total} respondidas</div></a>`;
+      }).join('')}
     </div>
   `;
 }
 
 function renderDecks() {
-  const cards = window.DATA_DECKS || [];
+  const errorCards = window.DATA_DECKS || [];
+  const deckRoutes = getAllDecks();
+  const hasGold = state.inventory.includes('gold_deck');
+  const activeDeck = selectedDeckFilter === 'all' ? null : deckRoutes.find(d => d.key === selectedDeckFilter) || null;
+  const cardsToShow = activeDeck ? activeDeck.cards : [];
+
   return `
-    <h2>🃏 Deck de Erros & Recorrência</h2>
-    <p class="muted">${cards.length} cartas carregadas (Armadilha = pegadinha | Magia = macete).</p>
-    ${cards.map(c => `
-      <div class="flashcard">
-        <div style="margin-bottom:6px">
-          <span class="badge ${c.raridade === 'Ultra Rara' ? 'badge-ultra' : 'badge-rara'}">${c.raridade}</span>
-          <span class="badge ${c.tipo === 'Armadilha' ? 'badge-armadilha' : 'badge-magia'}">${c.tipo}</span>
-          <span class="muted">${c.id} • ${c.materia}</span>
+    <h2>🃏 Decks de Lei Seca & Erros</h2>
+    <div class="tabs">
+      <button class="tab-btn ${selectedDeckFilter === 'all' ? 'active' : ''}" onclick="setDeckFilter('all')">⚠️ Erros (${errorCards.length})</button>
+      ${deckRoutes.map(d => `
+        <button class="tab-btn ${selectedDeckFilter === d.key ? 'active' : ''}" onclick="setDeckFilter('${escapeHtml(d.key)}')">
+          ${escapeHtml(d.sigla)} (${d.cards.length})
+        </button>
+      `).join('')}
+    </div>
+    ${selectedDeckFilter === 'all' ? `
+      <p class="muted">${errorCards.length} cartas de erro/recorrência (Armadilha = pegadinha | Magia = macete).</p>
+      ${errorCards.map(c => `
+        <div class="flashcard ${hasGold ? 'gold-border' : ''}">
+          <div style="margin-bottom:6px">
+            <span class="badge ${c.raridade === 'Ultra Rara' ? 'badge-ultra' : 'badge-rara'}">${escapeHtml(c.raridade)}</span>
+            <span class="badge ${c.tipo === 'Armadilha' ? 'badge-armadilha' : 'badge-magia'}">${escapeHtml(c.tipo)}</span>
+            <span class="muted">${escapeHtml(c.id)} • ${escapeHtml(c.materia)}</span>
+          </div>
+          <strong>${escapeHtml(c.titulo)}</strong>
+          <p class="muted" style="margin-top:4px">${escapeHtml(c.regra)}</p>
         </div>
-        <strong>${c.titulo}</strong>
-        <p class="muted" style="margin-top:4px">${c.regra}</p>
-      </div>
-    `).join('')}
+      `).join('')}
+    ` : `
+      <p class="muted"><b>${escapeHtml(activeDeck?.nome || '')}</b> — ${escapeHtml(activeDeck?.leiMae || '')}</p>
+      ${cardsToShow.map(c => `
+        <div class="flashcard ${hasGold ? 'gold-border' : ''}">
+          <div style="margin-bottom:6px">
+            <span class="badge badge-rara">${escapeHtml(c.relevancia || 'Alta')}</span>
+            <strong>${escapeHtml(c.artigo || '')}</strong>
+          </div>
+          <p style="margin:6px 0">${escapeHtml(c.leiSeca || '')}</p>
+          <p class="muted"><b>Regra:</b> ${escapeHtml(c.regra || '')}</p>
+          ${c.exemplo ? `<p class="muted"><b>Exemplo:</b> ${escapeHtml(c.exemplo)}</p>` : ''}
+        </div>
+      `).join('') || '<p class="muted">Nenhuma carta neste deck.</p>'}
+    `}
   `;
+}
+
+function setDeckFilter(key) {
+  selectedDeckFilter = key;
+  renderRoute();
 }
 
 function renderLoja() {
@@ -322,17 +524,22 @@ function renderLoja() {
     <h2>🛒 Loja de 🧠 Brains</h2>
     <p class="muted">Saldo atual: <b>${state.brains} 🧠</b></p>
     <div class="grid">
-      ${SHOP_ITEMS.map(it => `
-        <div class="card">
-          <span class="emoji">${it.emoji}</span>
-          <strong>${it.name}</strong>
-          <div class="sub">${it.desc}</div>
-          <button class="btn primary" style="margin-top:8px;width:100%" onclick="buyItem('${it.id}', ${it.cost})">Comprar (${it.cost} 🧠)</button>
-        </div>
-      `).join('')}
+      ${SHOP_ITEMS.map(it => {
+        const owned = state.inventory.includes(it.id);
+        return `
+          <div class="card">
+            <span class="emoji">${it.emoji}</span>
+            <strong>${escapeHtml(it.name)}</strong>
+            <div class="sub">${escapeHtml(it.desc)}</div>
+            <button class="btn primary" style="margin-top:8px;width:100%" onclick="buyItem('${it.id}', ${it.cost})">
+              ${owned && it.id === 'gold_deck' ? 'Ativo' : `Comprar (${it.cost} 🧠)`}
+            </button>
+          </div>
+        `;
+      }).join('')}
     </div>
     <h3 style="margin-top:16px">Inventário</h3>
-    <p class="muted">${state.inventory.length ? state.inventory.join(', ') : 'Nenhum item comprado ainda.'}</p>
+    <p class="muted">${state.inventory.length ? escapeHtml(state.inventory.join(', ')) : 'Nenhum item comprado ainda.'}</p>
   `;
 }
 
@@ -353,13 +560,13 @@ function renderResumo() {
     <h2>📊 Resumo & Exportação</h2>
     <div class="q-card">
       <p><b>Respondidas:</b> ${total} | <b>Acertos:</b> ${ok} | <b>Erros:</b> ${err} (${pct}%)</p>
-      <p><b>XP:</b> ${state.xp} | <b>Brains:</b> ${state.brains} 🧠 | <b>Tempo:</b> ${formatTime(timerSeconds)}</p>
+      <p><b>XP:</b> ${state.xp} | <b>Brains:</b> ${state.brains} 🧠 | <b>Tempo:</b> <span id="live-timer">${formatTime(timerSeconds)}</span></p>
       <button class="btn primary" style="margin-top:8px" onclick="copyReport()">📋 Copiar Relatório para Planilha</button>
     </div>
     <h3>Histórico</h3>
     ${state.sessions.slice(-15).reverse().map(s => `
       <div class="q-card" style="padding:10px;font-size:0.85rem">
-        ${s.ok ? '✅' : '❌'} <b>${s.id}</b> (${s.materia}) — ${s.dt}
+        ${s.ok ? '✅' : '❌'} <b>${escapeHtml(s.id)}</b> (${escapeHtml(s.materia)}) — ${escapeHtml(s.dt)}
       </div>
     `).join('') || '<p class="muted">Nenhuma resposta registrada ainda.</p>'}
   `;
@@ -378,29 +585,32 @@ function copyReport() {
 function renderRoute() {
   const route = location.hash || '#/';
   const app = document.getElementById('app');
+  if (!app) return;
   document.querySelectorAll('.bottom-nav a').forEach(a => a.classList.remove('active'));
   if (route === '#/' || route === '') {
-    document.querySelector('[data-nav="home"]').classList.add('active');
+    document.querySelector('[data-nav="home"]')?.classList.add('active');
     app.innerHTML = renderHome();
   } else if (route === '#/trilha') {
-    document.querySelector('[data-nav="trilha"]').classList.add('active');
+    document.querySelector('[data-nav="trilha"]')?.classList.add('active');
     app.innerHTML = renderTrilha();
   } else if (route === '#/decks') {
-    document.querySelector('[data-nav="decks"]').classList.add('active');
+    document.querySelector('[data-nav="decks"]')?.classList.add('active');
     app.innerHTML = renderDecks();
   } else if (route === '#/loja') {
-    document.querySelector('[data-nav="loja"]').classList.add('active');
+    document.querySelector('[data-nav="loja"]')?.classList.add('active');
     app.innerHTML = renderLoja();
   } else if (route === '#/resumo') {
-    document.querySelector('[data-nav="resumo"]').classList.add('active');
+    document.querySelector('[data-nav="resumo"]')?.classList.add('active');
     app.innerHTML = renderResumo();
   } else {
     app.innerHTML = renderModule(route, getDataForRoute(route), 'teoria');
   }
 }
 
-document.getElementById('btn-help').onclick = () => document.getElementById('modal-help').classList.remove('hidden');
-document.getElementById('btn-backup').onclick = () => document.getElementById('modal-backup').classList.remove('hidden');
+document.getElementById('btn-help')?.addEventListener('click', () => document.getElementById('modal-help')?.classList.remove('hidden'));
+document.getElementById('btn-backup')?.addEventListener('click', () => document.getElementById('modal-backup')?.classList.remove('hidden'));
 window.addEventListener('hashchange', renderRoute);
+window.addEventListener('beforeunload', saveState);
+syncStreakOnLoad();
 updateTopStats();
 renderRoute();

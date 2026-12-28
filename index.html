@@ -21,11 +21,11 @@
   <main id="app" class="container"></main>
 
   <nav class="bottom-nav" aria-label="Navegação principal">
-    <button data-nav="home" title="Home" aria-label="Home">🏠</button>
-    <button data-nav="trilha" title="Trilha" aria-label="Trilha">🧭</button>
-    <button data-nav="decks" title="Decks" aria-label="Decks">🃏</button>
-    <button data-nav="loja" title="Loja de Brains" aria-label="Loja">🛒</button>
-    <button data-nav="resumo" title="Resumo e Exportação" aria-label="Resumo">📊</button>
+    <a href="#/" data-nav="home" title="Home" aria-label="Home">🏠</a>
+    <a href="#/trilha" data-nav="trilha" title="Trilha" aria-label="Trilha">🧭</a>
+    <a href="#/decks" data-nav="decks" title="Decks" aria-label="Decks">🃏</a>
+    <a href="#/loja" data-nav="loja" title="Loja de Brains" aria-label="Loja">🛒</a>
+    <a href="#/resumo" data-nav="resumo" title="Resumo e Exportação" aria-label="Resumo">📊</a>
   </nav>
 
   <!-- Modal Legenda -->
@@ -64,11 +64,27 @@
     </div>
   </div>
 
+  <!-- 1. Bancos de questões -->
   <script src="data/portugues.js"></script>
   <script src="data/raciocinio-logico.js"></script>
   <script src="data/informatica.js"></script>
-  <script src="data/direito.js"></script>
+  <script src="data/direito-cf.js"></script>
+  <script src="data/direito-adm.js"></script>
+  <script src="data/direito-dp.js"></script>
+  <script src="data/direito-dpc.js"></script>
+  <script src="data/direito-dpp.js"></script>
+
+  <!-- 2. Decks de Lei Seca -->
+  <script src="data/decks/cf.js"></script>
+  <script src="data/decks/adm.js"></script>
+  <script src="data/decks/dp.js"></script>
+  <script src="data/decks/dpc.js"></script>
+  <script src="data/decks/dpp.js"></script>
+
+  <!-- 3. Agregador de decks e cartas de erro -->
   <script src="data/decks.js"></script>
+
+  <!-- 4. Aplicação principal -->
   <script src="app.js"></script>
 </body>
 </html>
