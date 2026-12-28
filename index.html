@@ -10,10 +10,10 @@
   <header class="topbar">
     <a href="#/" class="brand" title="Voltar à Home">Central de Estudos <span>TJSP</span></a>
     <div class="stats">
-      <span title="XP Total">⭐ <b id="stat-xp">0</b></span>
-      <span title="Ofensiva (dias)">🔥 <b id="stat-streak">1</b></span>
-      <a href="#/loja" class="stat-link" title="Ir para a Loja de Brains">🧠 <b id="stat-brains">0</b></a>
-      <button class="icon-btn" id="btn-help" title="Legenda dos emojis" aria-label="Legenda dos emojis">❓</button>
+      <span class="stat-pill" title="XP Total">⭐ <b id="stat-xp">0</b></span>
+      <span class="stat-pill" title="Ofensiva (dias)">🔥 <b id="stat-streak">1</b></span>
+      <a href="#/loja" class="stat-pill stat-pointer" title="Ir para a Loja de Brains">🧠 <b id="stat-brains">0</b></a>
+      <button class="icon-btn" id="btn-help" title="Legenda dos emojis" aria-label="Legenda dos emojis">?</button>
     </div>
   </header>
 
@@ -23,7 +23,7 @@
     <a href="#/" data-nav="home" title="Home" aria-label="Home">🏠</a>
     <a href="#/trilha" data-nav="trilha" title="Trilha" aria-label="Trilha">🧭</a>
     <a href="#/decks" data-nav="decks" title="Decks" aria-label="Decks">🃏</a>
-    <a href="#/perfil" data-nav="perfil" title="Perfil e Detalhes" aria-label="Perfil">👤</a>
+    <a href="#/perfil" data-nav="perfil" title="Perfil e Fases" aria-label="Perfil">👤</a>
     <a href="#/resumo" data-nav="resumo" title="Resumo, Planilha e Backup" aria-label="Resumo">📊</a>
   </nav>
 
@@ -34,12 +34,10 @@
       <ul class="legend-list">
         <li>🏠 Home / Matérias do Edital</li>
         <li>🧭 Trilha vertical de estudos</li>
-        <li>🃏 Decks (Flashcards + Deck de Erros)</li>
-        <li>👤 Perfil (estatísticas, inventário e atalho à Loja)</li>
+        <li>🃏 Decks (Flip-cards de Lei Seca + Erros)</li>
+        <li>👤 Perfil (avatar, fases, TMPQ × Precisão, inventário)</li>
         <li>📊 Resumo (exportar planilha + Backup/Restaurar JSON)</li>
-        <li>⚡ Ritmo (2 alternativas — timing)</li>
-        <li>🎯 Foco (5 alternativas enxutas)</li>
-        <li>🏛️ Simulado VUNESP (pausa a cada 5)</li>
+        <li>⚡ Ritmo / 🎯 Foco / 🏛️ Simulado (timer só roda aqui)</li>
         <li>💬 Dúvida/Comentário (pausa o tempo)</li>
         <li>🖍️ Marca-texto persistente na Lei Seca</li>
       </ul>
