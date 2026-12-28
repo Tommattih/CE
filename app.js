@@ -372,31 +372,48 @@ function formatChips(val) {
   return Array.isArray(val) ? val : String(val).split(/[•,|]/).map(s => s.trim()).filter(Boolean);
 }
 
+function normalizeTriggers(c) {
+  const out = [];
+  if (Array.isArray(c.triggers)) {
+    c.triggers.forEach(t => {
+      if (!t) return;
+      if (typeof t === 'string') out.push(t);
+      else out.push(`${t.icon ? t.icon + ' ' : ''}${t.text || t.label || ''}`.trim());
+    });
+  }
+  formatChips(c.gatilhos || c.chaves || c.palavrasChave || c.tags).forEach(s => out.push(`⚡ ${s}`));
+  if (c.mnemonico || c.macete) out.push(`🧠 ${c.mnemonico || c.macete}`);
+  if (c.pegadinha || c.armadilha) out.push(`🪤 ${c.pegadinha || c.armadilha}`);
+  return [...new Set(out.filter(Boolean))];
+}
+
 function renderDecks() {
   const errorCards = (window.DATA_DECKS || []).map(c => ({
     themeKey: 'err',
     sigla: 'ERR',
     leiMae: c.materia || 'Recorrência',
     artigo: `${c.id} — ${c.titulo}`,
+    leiSeca: '',
     regra: c.regra,
     exemplo: c.exemplo || '',
-    chips: [...formatChips(c.chaves), ...(c.mnemonico ? [`🧠 ${c.mnemonico}`] : [])]
+    chips: normalizeTriggers(c)
   }));
   const deckRoutes = getAllDecks();
   const activeDeck = selectedDeckFilter === 'all' ? null : deckRoutes.find(d => d.key === selectedDeckFilter);
-  const cards = activeDeck ? activeDeck.cards.map(c => ({
-    themeKey: activeDeck.key,
-    sigla: activeDeck.sigla,
-    leiMae: activeDeck.leiMae || activeDeck.nome,
-    artigo: c.artigo || c.titulo || '',
-    regra: c.regra || c.leiSeca || '',
-    exemplo: c.exemplo || '',
-    chips: [
-      ...formatChips(c.chaves || c.palavrasChave || c.tags),
-      ...((c.mnemonico || c.macete) ? [`🧠 ${c.mnemonico || c.macete}`] : []),
-      ...((c.pegadinha || c.armadilha) ? [`🪤 ${c.pegadinha || c.armadilha}`] : [])
-    ]
-  })) : errorCards;
+  const cards = activeDeck ? activeDeck.cards.map(c => {
+    const regraTxt = c.regra || '';
+    const leiSecaTxt = c.leiSeca || '';
+    return {
+      themeKey: activeDeck.key,
+      sigla: activeDeck.sigla,
+      leiMae: activeDeck.leiMae || activeDeck.nome,
+      artigo: c.artigo || c.titulo || '',
+      leiSeca: leiSecaTxt,
+      regra: regraTxt || leiSecaTxt,
+      exemplo: c.exemplo || '',
+      chips: normalizeTriggers(c)
+    };
+  }) : errorCards;
 
   if (deckIndex >= cards.length) deckIndex = 0;
   const card = cards[deckIndex] || null;
@@ -427,10 +444,11 @@ function renderDecks() {
                 <div><span class="front-lei">${escapeHtml(card.leiMae)}</span><strong class="front-art">${escapeHtml(card.artigo)}</strong></div>
                 <span class="flag-sigla">${escapeHtml(card.sigla)}</span>
               </div>
-              <div class="block" style="margin-top:10px"><div class="block-label">Regra / Lei Seca</div><div class="block-text">${escapeHtml(card.regra)}</div></div>
-              ${card.exemplo ? `<div class="block"><div class="block-label">Exemplo prático</div><div class="block-text">${escapeHtml(card.exemplo)}</div></div>` : ''}
+              ${card.leiSeca && card.leiSeca !== card.regra ? `<div class="block block-lei" style="margin-top:10px"><div class="block-label">📜 Lei Seca</div><div class="block-text">${escapeHtml(card.leiSeca)}</div></div>` : ''}
+              <div class="block" style="margin-top:${card.leiSeca && card.leiSeca !== card.regra ? '0' : '10px'}"><div class="block-label">⚖️ Regra</div><div class="block-text">${escapeHtml(card.regra)}</div></div>
+              ${card.exemplo ? `<div class="block"><div class="block-label">💡 Exemplo prático</div><div class="block-text">${escapeHtml(card.exemplo)}</div></div>` : ''}
             </div>
-            <div class="triggers">${card.chips.map(ch => `<span class="trigger-chip">${escapeHtml(ch)}</span>`).join('')}</div>
+            ${card.chips.length ? `<div class="triggers-wrap"><div class="block-label" style="margin-bottom:4px">⚡ Gatilhos de prova</div><div class="triggers">${card.chips.map(ch => `<span class="trigger-chip">${escapeHtml(ch)}</span>`).join('')}</div></div>` : ''}
           </div>
         </div>
       </div>
@@ -452,8 +470,8 @@ function flipDeckCard() {
 function moveDeckCard(delta, len) { if (!len) return; deckIndex = (deckIndex + delta + len) % len; deckFlipped = false; renderRoute(); }
 
 function renderWeeklySvg() {
-  const counts = [0, 0, 0, 0, 0, 0, 0]; // S T Q Q S S D (Seg=0 .. Dom=6)
-  (state.sessions || []).forEach(s => {
+  const counts = [0, 0, 0, 0, 0, 0, 0];
+  (state.sessions || []).forEach(() => {
     const d = new Date();
     const day = (d.getDay() + 6) % 7;
     counts[day]++;
@@ -515,21 +533,30 @@ function renderPerfil(faseFiltro = null) {
   };
   const sc = scenarios[activeScenario] || scenarios.equilibrado;
 
+  const computedPhaseId = level >= 10 ? 4 : level >= 6 ? 3 : level >= 2 ? 2 : 1;
   const phases = [
-    { id: 1, href: '#/perfil/fase-1', title: 'Fase 1', sub: 'Aspirante ✓', img: AVATAR_PATHS.fase1, cls: 'done' },
-    { id: 2, href: '#/perfil/fase-2', title: 'Fase 2', sub: 'Marujo', img: AVATAR_PATHS.fase2, cls: 'current' },
-    { id: 3, href: '#/perfil/fase-3', title: 'Fase 3', sub: 'Oficial', img: AVATAR_PATHS.fase3, cls: 'locked' },
-    { id: 4, href: '#/perfil/fase-4', title: 'Fase 4', sub: 'Escrevente', img: AVATAR_PATHS.fase4, cls: 'locked' }
-  ];
-  const activePhase = phases.find(p => p.id === faseFiltro) || null;
+    { id: 1, href: '#/perfil/fase-1', title: 'Fase 1', role: 'Aspirante', minLv: 1, img: AVATAR_PATHS.fase1 },
+    { id: 2, href: '#/perfil/fase-2', title: 'Fase 2', role: 'Marujo', minLv: 2, img: AVATAR_PATHS.fase2 },
+    { id: 3, href: '#/perfil/fase-3', title: 'Fase 3', role: 'Oficial', minLv: 6, img: AVATAR_PATHS.fase3 },
+    { id: 4, href: '#/perfil/fase-4', title: 'Fase 4', role: 'Escrevente', minLv: 10, img: AVATAR_PATHS.fase4 }
+  ].map(p => {
+    const unlocked = level >= p.minLv;
+    const isCurrent = p.id === computedPhaseId;
+    const cls = isCurrent ? 'current' : unlocked ? 'done' : 'locked';
+    const sub = isCurrent ? `${p.role} • Atual` : unlocked ? `${p.role} ✓` : `${p.role} (Lv ${p.minLv})`;
+    return { ...p, unlocked, isCurrent, cls, sub };
+  });
+  const activePhase = phases.find(p => p.id === faseFiltro) || phases.find(p => p.isCurrent) || phases[0];
+  const filledStars = Math.min(3, Math.max(1, ((level - 1) % 3) + 1));
+  const stars = '⭐'.repeat(filledStars) + '☆'.repeat(3 - filledStars);
 
   return `
     <h2>👤 Perfil & Evolução</h2>
     <div class="theory-box profile-head">
-      <img src="${activePhase ? activePhase.img : AVATAR_PATHS.base}" alt="Avatar" class="avatar-img ${hasGold ? 'gold-frame' : ''}" onerror="this.src='${AVATAR_PATHS.base}'" />
+      <img src="${activePhase.img}" alt="${escapeHtml(activePhase.role)}" class="avatar-img ${hasGold ? 'gold-frame' : ''}" onerror="this.src='${AVATAR_PATHS.fase1}'" />
       <div class="patente-box">
-        <div class="patente-tag">${activePhase ? `${activePhase.title} • ${activePhase.sub}` : `Nível ${level} • Patente Atual`}</div>
-        <div class="patente-title">Aspirante ⭐☆☆</div>
+        <div class="patente-tag">${activePhase.title} • Nível ${level} • ${activePhase.isCurrent ? 'Patente Atual' : 'Visualizando Fase'}</div>
+        <div class="patente-title">${escapeHtml(activePhase.role)} ${stars}</div>
         <div class="xp-bar-bg"><div class="xp-bar-fill" style="width:${pctNext}%"></div></div>
         <div class="xp-meta"><span>${state.xp} XP</span><span>Tempo total: ${formatTime(timerSeconds)}</span></div>
       </div>
@@ -553,11 +580,11 @@ function renderPerfil(faseFiltro = null) {
     ${renderWeeklySvg()}
 
     <div class="theory-box">
-      <div class="section-head"><span class="section-title">Ciclo de Estudos • Fases</span>${activePhase ? `<a href="#/perfil" style="font-size:0.78rem;color:var(--accent);text-decoration:none">Ver todas</a>` : ''}</div>
+      <div class="section-head"><span class="section-title">Ciclo de Estudos • Fases</span>${faseFiltro ? `<a href="#/perfil" style="font-size:0.78rem;color:var(--accent);text-decoration:none">Voltar à fase atual</a>` : ''}</div>
       <div class="phases-grid">
         ${phases.map(p => `
-          <a class="phase-card ${p.cls} ${activePhase?.id === p.id ? 'current' : ''}" href="${p.href}">
-            <img src="${p.img}" alt="${p.title}" class="phase-avatar" onerror="this.src='${AVATAR_PATHS.base}'" />
+          <a class="phase-card ${p.cls} ${activePhase.id === p.id ? 'current' : ''}" href="${p.href}">
+            <img src="${p.img}" alt="${p.title}" class="phase-avatar" onerror="this.src='${AVATAR_PATHS.fase1}'" />
             <div class="phase-name">${p.title}</div>
             <div class="phase-sub">${p.sub}</div>
           </a>
