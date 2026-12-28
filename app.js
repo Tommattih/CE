@@ -81,10 +81,6 @@ function updateTopStats() {
   if (brainsEl) brainsEl.textContent = state.brains;
 }
 
-function closeModal(id) {
-  document.getElementById(id)?.classList.add('hidden');
-}
-
 function ensureTimerLoop() {
   if (timerInterval) return;
   timerInterval = setInterval(() => {
@@ -100,7 +96,7 @@ function ensureTimerLoop() {
 }
 
 function startTimer(subject) {
-  timerSubject = subject || timerSubject || 'Geral';
+  timerSubject = subject || timerSubject || 'Questões';
   timerRunning = true;
   ensureTimerLoop();
   syncTimerUI();
@@ -108,13 +104,6 @@ function startTimer(subject) {
 
 function pauseTimer() {
   timerRunning = false;
-  saveState();
-  syncTimerUI();
-}
-
-function resetTimer() {
-  timerRunning = false;
-  timerSeconds = 0;
   saveState();
   syncTimerUI();
 }
@@ -142,21 +131,21 @@ function escapeHtml(str) {
 }
 
 const MODULES = [
-  { id: 'portugues', path: '#/portugues', title: 'Língua Portuguesa', emoji: '📘', sub: 'Crase, Concordância, Vozes', deckKey: null },
-  { id: 'raciocinio', path: '#/raciocinio', title: 'Raciocínio Lógico', emoji: '🧠', sub: 'MANÉ, De Morgan, Sequências', deckKey: null },
-  { id: 'informatica', path: '#/informatica', title: 'Informática', emoji: '💻', sub: 'Windows, Word, Excel', deckKey: null },
-  { id: 'direito/cf', path: '#/direito/cf', title: 'Constituição Federal', emoji: '🏛️', sub: 'Art. 5º ao 16, 37–41, 92–135', deckKey: 'cf' },
-  { id: 'direito/dp', path: '#/direito/dp', title: 'Direito Penal', emoji: '⚖️', sub: 'Crimes contra a Adm. e Justiça', deckKey: 'dp' },
-  { id: 'direito/dpp', path: '#/direito/dpp', title: 'Processo Penal', emoji: '📜', sub: 'Prazos, Inquérito e JECRIM', deckKey: 'dpp' },
-  { id: 'direito/dpc', path: '#/direito/dpc', title: 'Processo Civil', emoji: '📑', sub: 'Atos, Prazos, JEC e JEFP', deckKey: 'dpc' },
-  { id: 'direito/da', path: '#/direito/da', title: 'Direito Administrativo', emoji: '🏢', sub: 'Improbidade e Lei 10.261/68', deckKey: 'adm' }
+  { id: 'portugues', path: '#/portugues', title: 'Língua Portuguesa', emoji: '📘', sub: 'Crase, Concordância, Vozes' },
+  { id: 'raciocinio', path: '#/raciocinio', title: 'Raciocínio Lógico', emoji: '🧠', sub: 'MANÉ, De Morgan, Sequências' },
+  { id: 'informatica', path: '#/informatica', title: 'Informática', emoji: '💻', sub: 'Windows, Word, Excel' },
+  { id: 'direito/cf', path: '#/direito/cf', title: 'Constituição Federal', emoji: '🏛️', sub: 'Art. 5º ao 16, 37–41, 92–135' },
+  { id: 'direito/dp', path: '#/direito/dp', title: 'Direito Penal', emoji: '⚖️', sub: 'Crimes contra a Adm. e Justiça' },
+  { id: 'direito/dpp', path: '#/direito/dpp', title: 'Processo Penal', emoji: '📜', sub: 'Prazos, Inquérito e JECRIM' },
+  { id: 'direito/dpc', path: '#/direito/dpc', title: 'Processo Civil', emoji: '📑', sub: 'Atos, Prazos, JEC e JEFP' },
+  { id: 'direito/da', path: '#/direito/da', title: 'Direito Administrativo', emoji: '🏢', sub: 'Improbidade e Lei 10.261/68' }
 ];
 
 const SHOP_ITEMS = [
   { id: 'streak_freeze', emoji: '🛡️', name: 'Bloqueio de Ofensiva', cost: 150, desc: 'Protege sua ofensiva se perder 1 dia.' },
   { id: 'skip_q', emoji: '⏭️', name: 'Pulo de Questão Difícil', cost: 40, desc: 'Registra revisão sem perder combo.' },
   { id: 'reward_break', emoji: '🎁', name: 'Vale-Pausa / Estímulo', cost: 100, desc: 'Recompensa pessoal desbloqueada.' },
-  { id: 'gold_deck', emoji: '🎨', name: 'Borda Dourada', cost: 80, desc: 'Destaque dourado no avatar e cartas.' }
+  { id: 'gold_deck', emoji: '🎨', name: 'Borda Dourada', cost: 80, desc: 'Destaque dourado no avatar e nas cartas.' }
 ];
 
 function getDataForRoute(route) {
@@ -206,14 +195,10 @@ function getModuleStats(data) {
   return { total: all.length, answered: answered.length, correct: correct.length };
 }
 
-function renderTimerBar() {
+function renderTimerReadout() {
   return `
     <div class="timer-bar">
       <div>⏱️ Cronômetro: <b id="live-timer">${formatTime(timerSeconds)}</b> • <span id="timer-status" class="muted">${timerRunning ? 'Rodando (questões)' : 'Pausado'}</span></div>
-      <div class="timer-controls">
-        <button class="btn secondary" onclick="timerRunning ? pauseTimer() : startTimer(timerSubject || 'Estudo')">${timerRunning ? '⏸️ Pausar' : '▶️ Iniciar'}</button>
-        <button class="btn secondary" onclick="resetTimer()">↺ Zerar</button>
-      </div>
     </div>
   `;
 }
@@ -222,15 +207,15 @@ function renderHome() {
   const deckRoutes = getAllDecks();
   const totalDeckCards = deckRoutes.reduce((acc, d) => acc + d.cards.length, 0);
   const totalErrorCards = (window.DATA_DECKS || []).length;
+  const targetContinue = (state.lastRoute && state.lastRoute !== '#/' && state.lastRoute !== '') ? state.lastRoute : '#/portugues';
   return `
     <h2>Central de Estudos TJ-SP 2027</h2>
-    <p class="muted">O cronômetro fica pausado na Home e só inicia ao abrir questões ou clicar em Iniciar.</p>
+    <p class="muted">Escolha uma matéria ou retome de onde parou. O tempo só conta dentro das questões.</p>
     <div class="btn-row">
-      <a class="btn primary" href="${escapeHtml(state.lastRoute || '#/portugues')}">▶️ Continuar</a>
+      <a class="btn primary" href="${escapeHtml(targetContinue)}">▶️ Continuar</a>
       <a class="btn secondary" href="#/decks">🃏 Decks (${totalDeckCards} lei seca • ${totalErrorCards} erros)</a>
-      <a class="btn secondary" href="#/perfil">👤 Perfil & Fases</a>
     </div>
-    ${renderTimerBar()}
+    ${renderTimerReadout()}
     <div class="grid">
       ${MODULES.map(m => {
         const st = getModuleStats(getDataForRoute(m.path));
@@ -241,7 +226,9 @@ function renderHome() {
 }
 
 function renderModule(route, data, activeTab = 'teoria') {
-  if (!data) return `<h2>Módulo em preparação</h2><p class="muted">Sem dados para <code>${escapeHtml(route)}</code>.</p><a class="btn primary" href="#/">Home</a>`;
+  if (!data) {
+    return `<h2>Módulo em preparação</h2><p class="muted">Sem dados carregados para <code>${escapeHtml(route)}</code>.</p>`;
+  }
   state.lastRoute = route;
   timerSubject = data.title || route;
   if (activeTab === 'teoria') pauseTimer();
@@ -250,12 +237,12 @@ function renderModule(route, data, activeTab = 'teoria') {
 
   return `
     <h2>${escapeHtml(data.emoji || '📘')} ${escapeHtml(data.title || route)}</h2>
-    ${renderTimerBar()}
+    ${renderTimerReadout()}
     <div class="tabs">
-      <button class="tab-btn ${activeTab === 'teoria' ? 'active' : ''}" onclick="switchTab('${route}','teoria')">📖 Teoria & Lei Seca</button>
-      <button class="tab-btn ${activeTab === 'ritmo' ? 'active' : ''}" onclick="switchTab('${route}','ritmo')">⚡ Ritmo (${(data.ritmo || []).length})</button>
-      <button class="tab-btn ${activeTab === 'foco' ? 'active' : ''}" onclick="switchTab('${route}','foco')">🎯 Foco (${(data.foco || []).length})</button>
-      <button class="tab-btn ${activeTab === 'simulado' ? 'active' : ''}" onclick="switchTab('${route}','simulado')">🏛️ Simulado (${(data.simulado || []).length})</button>
+      <button type="button" class="tab-btn ${activeTab === 'teoria' ? 'active' : ''}" onclick="switchTab('${route}','teoria')">📖 Teoria & Lei Seca</button>
+      <button type="button" class="tab-btn ${activeTab === 'ritmo' ? 'active' : ''}" onclick="switchTab('${route}','ritmo')">⚡ Ritmo (${(data.ritmo || []).length})</button>
+      <button type="button" class="tab-btn ${activeTab === 'foco' ? 'active' : ''}" onclick="switchTab('${route}','foco')">🎯 Foco (${(data.foco || []).length})</button>
+      <button type="button" class="tab-btn ${activeTab === 'simulado' ? 'active' : ''}" onclick="switchTab('${route}','simulado')">🏛️ Simulado (${(data.simulado || []).length})</button>
     </div>
     ${activeTab === 'teoria' ? renderTeoria(route, data) : ''}
     ${activeTab === 'ritmo' ? renderQuestions(data.ritmo || [], 'ritmo', 2) : ''}
@@ -285,11 +272,11 @@ function renderTeoria(route, data) {
       <details open>
         <summary>📜 Lei Seca (clique para grifar)</summary>
         <div class="hl-toolbar">
-          <button class="hl-btn hl-yellow" onclick="setHighlightTool('y')">Regra</button>
-          <button class="hl-btn hl-red" onclick="setHighlightTool('r')">Pegadinha</button>
-          <button class="hl-btn hl-green" onclick="setHighlightTool('g')">Prazo</button>
-          <button class="hl-btn hl-clear ${activeColor === '' ? 'active-eraser' : ''}" onclick="setHighlightTool('')">Borracha</button>
-          ${hasHighlights ? `<button class="btn secondary" onclick="clearModuleHighlights('${escapeHtml(route)}')">🧹 Limpar grifos</button>` : ''}
+          <button type="button" class="hl-btn hl-yellow" onclick="setHighlightTool('y')">Regra</button>
+          <button type="button" class="hl-btn hl-red" onclick="setHighlightTool('r')">Pegadinha</button>
+          <button type="button" class="hl-btn hl-green" onclick="setHighlightTool('g')">Prazo</button>
+          <button type="button" class="hl-btn hl-clear ${activeColor === '' ? 'active-eraser' : ''}" onclick="setHighlightTool('')">Borracha</button>
+          ${hasHighlights ? `<button type="button" class="btn secondary" onclick="clearModuleHighlights('${escapeHtml(route)}')">🧹 Limpar grifos</button>` : ''}
         </div>
         ${lines.map((item, idx) => {
           const id = item.id || `line-${idx}`;
@@ -332,17 +319,17 @@ function renderQuestions(list, mode, brainReward) {
           ${(q.opcoes || []).map((op, i) => {
             let cls = '';
             if (isAnswered) { if (i === q.correta) cls = 'correct'; else if (i === saved) cls = 'wrong'; }
-            return `<button class="opt-btn ${cls}" onclick="answerQuestion('${escapeHtml(q.id)}', ${i}, ${q.correta}, ${brainReward}, '${escapeHtml(q.tema || mode)}')">${escapeHtml(op)}</button>`;
+            return `<button type="button" class="opt-btn ${cls}" onclick="answerQuestion('${escapeHtml(q.id)}', ${i}, ${q.correta}, ${brainReward}, '${escapeHtml(q.tema || mode)}')">${escapeHtml(op)}</button>`;
           }).join('')}
         </div>
         <div class="q-actions">
-          ${isAnswered ? `<button class="btn secondary" onclick="toggleExp('${escapeHtml(q.id)}')">💡 Explicação</button>` : ''}
-          <button class="btn secondary" onclick="toggleComment('${escapeHtml(q.id)}')">💬 Dúvida</button>
+          ${isAnswered ? `<button type="button" class="btn secondary" onclick="toggleExp('${escapeHtml(q.id)}')">💡 Explicação</button>` : ''}
+          <button type="button" class="btn secondary" onclick="toggleComment('${escapeHtml(q.id)}')">💬 Dúvida</button>
         </div>
         <div id="exp-${escapeHtml(q.id)}" class="exp-box" style="display:${isAnswered ? 'block' : 'none'}"><b>${isCorrect ? '✅ Acerto' : '❌ Erro'}:</b> ${escapeHtml(q.explicacao || 'Sem explicação.')}</div>
         <div id="cmt-${escapeHtml(q.id)}" class="comment-box">
           <textarea id="txt-${escapeHtml(q.id)}">${escapeHtml(comment)}</textarea>
-          <button class="btn primary" style="margin-top:6px" onclick="saveComment('${escapeHtml(q.id)}')">Salvar anotação</button>
+          <button type="button" class="btn primary" style="margin-top:6px" onclick="saveComment('${escapeHtml(q.id)}')">Salvar anotação</button>
         </div>
       </div>
     `;
@@ -363,14 +350,14 @@ function toggleComment(id) {
   const box = document.getElementById(`cmt-${id}`); if (!box) return;
   const opening = !box.classList.contains('open');
   box.classList.toggle('open');
-  if (opening) pauseTimer(); else startTimer(timerSubject || 'Estudo');
+  if (opening) pauseTimer(); else startTimer(timerSubject || 'Questões');
 }
 function saveComment(id) {
   const txt = document.getElementById(`txt-${id}`);
   const box = document.getElementById(`cmt-${id}`);
   if (txt) state.comments[id] = txt.value.trim();
   if (box) box.classList.remove('open');
-  saveState(); startTimer(timerSubject || 'Estudo');
+  saveState(); startTimer(timerSubject || 'Questões');
 }
 
 function renderTrilha() {
@@ -419,20 +406,20 @@ function renderDecks() {
   return `
     <h2>🃏 Decks de Lei Seca & Erros</h2>
     <div class="tabs">
-      <button class="tab-btn ${selectedDeckFilter === 'all' ? 'active' : ''}" onclick="selectDeck('all')">⚠️ Erros (${errorCards.length})</button>
-      ${deckRoutes.map(d => `<button class="tab-btn ${selectedDeckFilter === d.key ? 'active' : ''}" onclick="selectDeck('${escapeHtml(d.key)}')">${escapeHtml(d.sigla)} (${d.cards.length})</button>`).join('')}
+      <button type="button" class="tab-btn ${selectedDeckFilter === 'all' ? 'active' : ''}" onclick="selectDeck('all')">⚠️ Erros (${errorCards.length})</button>
+      ${deckRoutes.map(d => `<button type="button" class="tab-btn ${selectedDeckFilter === d.key ? 'active' : ''}" onclick="selectDeck('${escapeHtml(d.key)}')">${escapeHtml(d.sigla)} (${d.cards.length})</button>`).join('')}
     </div>
     ${card ? `
       <div class="deck-meta-bar">
         <span>Carta ${deckIndex + 1} de ${cards.length}</span>
-        <span>Clique na carta para virar</span>
+        <span>Toque na carta para virar</span>
       </div>
-      <div class="scene">
-        <div class="flip-card ${deckFlipped ? 'is-flipped' : ''}" style="--deck-dark:${theme.dark};--deck-bg:${theme.bg};--deck-text:${theme.text};${hasGold ? 'outline:2px solid var(--warn);border-radius:18px;' : ''}" onclick="flipDeckCard()">
+      <div class="scene" id="deck-scene">
+        <div class="flip-card ${deckFlipped ? 'is-flipped' : ''}" id="active-flip-card" style="--deck-dark:${theme.dark};--deck-bg:${theme.bg};--deck-text:${theme.text};${hasGold ? 'outline:2px solid var(--warn);border-radius:18px;' : ''}" onclick="flipDeckCard()">
           <div class="face face-back">
             <div class="back-sigla">${escapeHtml(card.sigla)}</div>
             <div class="back-lei">${escapeHtml(card.leiMae)}</div>
-            <div class="muted" style="color:#fff;opacity:.85">Toque para revelar o artigo</div>
+            <div class="back-hint">Toque para revelar o artigo</div>
           </div>
           <div class="face face-front">
             <div>
@@ -448,30 +435,83 @@ function renderDecks() {
         </div>
       </div>
       <div class="deck-nav">
-        <button class="nav-btn" onclick="moveDeckCard(-1, ${cards.length})">← Anterior</button>
-        <button class="nav-btn" onclick="flipDeckCard()">Virar carta</button>
-        <button class="nav-btn" onclick="moveDeckCard(1, ${cards.length})">Próxima →</button>
+        <button type="button" class="nav-btn" onclick="moveDeckCard(-1, ${cards.length})">← Anterior</button>
+        <button type="button" class="nav-btn" onclick="flipDeckCard()">Virar carta</button>
+        <button type="button" class="nav-btn" onclick="moveDeckCard(1, ${cards.length})">Próxima →</button>
       </div>
     ` : '<p class="muted">Nenhuma carta neste deck.</p>'}
   `;
 }
 
 function selectDeck(key) { selectedDeckFilter = key; deckIndex = 0; deckFlipped = false; renderRoute(); }
-function flipDeckCard() { deckFlipped = !deckFlipped; renderRoute(); }
+function flipDeckCard() {
+  deckFlipped = !deckFlipped;
+  const el = document.getElementById('active-flip-card');
+  if (el) el.classList.toggle('is-flipped', deckFlipped);
+}
 function moveDeckCard(delta, len) { if (!len) return; deckIndex = (deckIndex + delta + len) % len; deckFlipped = false; renderRoute(); }
+
+function renderWeeklySvg() {
+  const counts = [0, 0, 0, 0, 0, 0, 0]; // S T Q Q S S D (Seg=0 .. Dom=6)
+  (state.sessions || []).forEach(s => {
+    const d = new Date();
+    const day = (d.getDay() + 6) % 7;
+    counts[day]++;
+  });
+  const hasReal = counts.some(c => c > 0);
+  const data = hasReal ? counts : [15, 25, 65, 42, 18, 35, 0];
+  const maxVal = Math.max(20, ...data);
+  const xs = [48, 95, 142, 189, 236, 283, 330];
+  const ys = data.map(v => Math.round(120 - (v / maxVal) * 86));
+  const linePath = xs.map((x, i) => `${i === 0 ? 'M' : 'L'} ${x} ${ys[i]}`).join(' ');
+  const areaPath = `${linePath} L 330 120 L 48 120 Z`;
+  const labels = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+  const activeDays = data.filter(v => v > 0).length;
+
+  return `
+    <div class="theory-box">
+      <div class="section-head">
+        <span class="section-title">Progresso da Semana (Questões)</span>
+        <span class="muted" style="font-size:0.75rem">${activeDays}/7 dias${hasReal ? '' : ' • exemplo'}</span>
+      </div>
+      <svg class="chart-svg" viewBox="0 0 360 152">
+        <defs>
+          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        <g stroke="#2a3748" stroke-width="1" stroke-dasharray="3 3">
+          <line x1="32" y1="120" x2="342" y2="120" />
+          <line x1="32" y1="91" x2="342" y2="91" />
+          <line x1="32" y1="62" x2="342" y2="62" />
+          <line x1="32" y1="34" x2="342" y2="34" />
+        </g>
+        <path d="${areaPath}" fill="url(#areaGrad)" />
+        <path d="${linePath}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+        ${xs.map((x, i) => `
+          <circle cx="${x}" cy="${ys[i]}" r="4" fill="${data[i] === 0 ? '#ef4444' : '#38bdf8'}" />
+          <text x="${x}" y="${ys[i] - 9}" fill="${data[i] === 0 ? '#ef4444' : '#cbd5e1'}" font-size="10" font-weight="700" text-anchor="middle">${data[i]}</text>
+          <text x="${x}" y="141" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="middle">${labels[i]}</text>
+        `).join('')}
+      </svg>
+    </div>
+  `;
+}
 
 function renderPerfil(faseFiltro = null) {
   const totalAnswered = Object.keys(state.answers).length;
   const totalCorrect = Object.entries(state.answers).filter(([id, v]) => { const q = findQuestionById(id); return q && v === q.correta; }).length;
-  const accPct = totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 82;
+  const accPct = totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
   const level = Math.floor((state.xp || 0) / 100) + 1;
   const pctNext = Math.min(100, (state.xp || 0) % 100);
   const hasGold = state.inventory.includes('gold_deck');
+  const tmpqReal = totalAnswered ? `${Math.round((timerSeconds || 0) / totalAnswered)}s` : '—';
 
   const scenarios = {
-    equilibrado: { label: 'Equilibrado', desc: 'Boa leitura e velocidade equilibrada para provas VUNESP.', color: 'var(--ok)', tmpq: '44s', acc: `${accPct}%` },
-    desatento:    { label: 'Desatento',    desc: 'Resposta rápida demais com perda em pegadinhas.', color: 'var(--err)', tmpq: '22s', acc: '58%' },
-    cauteloso:    { label: 'Cauteloso',    desc: 'Alta precisão, mas vale treinar leitura dinâmica.', color: 'var(--warn)', tmpq: '95s', acc: '84%' }
+    equilibrado: { label: 'Equilibrado', desc: 'Boa leitura e velocidade equilibrada para provas VUNESP.', color: 'var(--ok)', tmpq: totalAnswered ? tmpqReal : '44s', acc: totalAnswered ? `${accPct}%` : '82%' },
+    desatento:    { label: 'Desatento',    desc: 'Resposta rápida demais com perda em pegadinhas. Vale desacelerar 15s.', color: 'var(--err)', tmpq: '22s', acc: '58%' },
+    cauteloso:    { label: 'Cauteloso',    desc: 'Precisão alta, mas o tempo por questão pede leitura dinâmica.', color: 'var(--warn)', tmpq: '95s', acc: '84%' }
   };
   const sc = scenarios[activeScenario] || scenarios.equilibrado;
 
@@ -491,7 +531,7 @@ function renderPerfil(faseFiltro = null) {
         <div class="patente-tag">${activePhase ? `${activePhase.title} • ${activePhase.sub}` : `Nível ${level} • Patente Atual`}</div>
         <div class="patente-title">Aspirante ⭐☆☆</div>
         <div class="xp-bar-bg"><div class="xp-bar-fill" style="width:${pctNext}%"></div></div>
-        <div class="xp-meta"><span>${state.xp} XP</span><span><a href="#/loja" style="color:var(--accent)">Abrir Loja 🧠</a></span></div>
+        <div class="xp-meta"><span>${state.xp} XP</span><span>Tempo total: ${formatTime(timerSeconds)}</span></div>
       </div>
     </div>
 
@@ -505,13 +545,15 @@ function renderPerfil(faseFiltro = null) {
     <div class="theory-box">
       <div class="section-head"><span class="section-title">TMPQ × Precisão</span><span class="diag-badge" style="color:${sc.color}">${sc.label}</span></div>
       <div class="scenario-pills">
-        ${Object.entries(scenarios).map(([k, v]) => `<button class="pill ${activeScenario === k ? 'active' : ''}" onclick="setScenario('${k}')">${v.label} (${v.tmpq} / ${v.acc})</button>`).join('')}
+        ${Object.entries(scenarios).map(([k, v]) => `<button type="button" class="pill ${activeScenario === k ? 'active' : ''}" onclick="setScenario('${k}')">${v.label} (${v.tmpq} / ${v.acc})</button>`).join('')}
       </div>
       <p class="muted">${sc.desc}</p>
     </div>
 
+    ${renderWeeklySvg()}
+
     <div class="theory-box">
-      <div class="section-head"><span class="section-title">Ciclo de Estudos • Rotas das Fases</span>${activePhase ? `<a href="#/perfil" style="font-size:0.78rem;color:var(--accent)">Ver todas</a>` : ''}</div>
+      <div class="section-head"><span class="section-title">Ciclo de Estudos • Fases</span>${activePhase ? `<a href="#/perfil" style="font-size:0.78rem;color:var(--accent);text-decoration:none">Ver todas</a>` : ''}</div>
       <div class="phases-grid">
         ${phases.map(p => `
           <a class="phase-card ${p.cls} ${activePhase?.id === p.id ? 'current' : ''}" href="${p.href}">
@@ -523,9 +565,17 @@ function renderPerfil(faseFiltro = null) {
       </div>
     </div>
 
+    <h3>Desempenho por Matéria</h3>
+    <div class="grid">
+      ${MODULES.map(m => {
+        const st = getModuleStats(getDataForRoute(m.path));
+        return `<a class="card" href="${m.path}"><strong>${m.emoji} ${escapeHtml(m.title)}</strong><div class="sub">${st.correct}/${st.total} acertos • ${st.answered}/${st.total} feitas</div></a>`;
+      }).join('')}
+    </div>
+
     <h3>Inventário</h3>
     <div class="theory-box">
-      ${state.inventory.length ? `<ul>${state.inventory.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : '<p class="muted">Nenhum item comprado ainda.</p>'}
+      ${state.inventory.length ? `<ul>${state.inventory.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : '<p class="muted">Nenhum item comprado ainda. Clique no 🧠 no topo para acessar a Loja.</p>'}
     </div>
   `;
 }
@@ -535,16 +585,19 @@ function setScenario(key) { activeScenario = key; renderRoute(); }
 function renderLoja() {
   return `
     <h2>🛒 Loja de 🧠 Brains</h2>
-    <p class="muted">Saldo: <b>${state.brains} 🧠</b> • <a href="#/perfil" style="color:var(--accent)">Voltar ao Perfil</a></p>
+    <p class="muted">Saldo atual: <b>${state.brains} 🧠</b></p>
     <div class="grid">
-      ${SHOP_ITEMS.map(it => `<div class="card"><span class="emoji">${it.emoji}</span><strong>${escapeHtml(it.name)}</strong><div class="sub">${escapeHtml(it.desc)}</div><button class="btn primary" style="margin-top:8px;width:100%" onclick="buyItem('${it.id}',${it.cost})">Comprar (${it.cost} 🧠)</button></div>`).join('')}
+      ${SHOP_ITEMS.map(it => `<div class="card"><span class="emoji">${it.emoji}</span><strong>${escapeHtml(it.name)}</strong><div class="sub">${escapeHtml(it.desc)}</div><button type="button" class="btn primary" style="margin-top:8px;width:100%" onclick="buyItem('${it.id}',${it.cost})">Comprar (${it.cost} 🧠)</button></div>`).join('')}
     </div>
   `;
 }
 
 function buyItem(id, cost) {
   if (state.brains < cost) return alert('Brains insuficientes!');
-  state.brains -= cost; state.inventory.push(id); saveState(); renderRoute();
+  state.brains -= cost;
+  state.inventory.push(id);
+  saveState();
+  renderRoute();
 }
 
 function downloadBackup() {
@@ -562,7 +615,12 @@ function restoreBackup(event) {
   reader.onload = e => {
     try {
       const d = JSON.parse(e.target.result);
-      state = { ...DEFAULT_STATE, ...d, inventory: Array.isArray(d.inventory) ? d.inventory : [], answers: d.answers || {}, comments: d.comments || {}, highlights: d.highlights || {}, sessions: Array.isArray(d.sessions) ? d.sessions : [] };
+      state = {
+        ...DEFAULT_STATE, ...d,
+        inventory: Array.isArray(d.inventory) ? d.inventory : [],
+        answers: d.answers || {}, comments: d.comments || {},
+        highlights: d.highlights || {}, sessions: Array.isArray(d.sessions) ? d.sessions : []
+      };
       timerSeconds = Number(state.elapsedSeconds) || 0;
       saveState(); renderRoute(); alert('Backup restaurado!');
     } catch { alert('JSON inválido.'); }
@@ -575,13 +633,13 @@ function renderResumo() {
   const ok = state.sessions.filter(s => s.ok).length;
   const pct = total ? Math.round((ok / total) * 100) : 0;
   return `
-    <h2>📊 Resumo, Planilha & Backup</h2>
-    ${renderTimerBar()}
+    <h2>📊 Resumo & Backup</h2>
+    ${renderTimerReadout()}
     <div class="theory-box">
       <p><b>Respondidas:</b> ${total} | <b>Acertos:</b> ${ok} (${pct}%) | <b>XP:</b> ${state.xp} | <b>Brains:</b> ${state.brains}</p>
       <div class="btn-row">
-        <button class="btn primary" onclick="copyReport()">📋 Copiar Relatório</button>
-        <button class="btn secondary" onclick="downloadBackup()">⬇️ Baixar JSON</button>
+        <button type="button" class="btn primary" onclick="copyReport()">📋 Copiar Relatório</button>
+        <button type="button" class="btn secondary" onclick="downloadBackup()">⬇️ Baixar JSON</button>
         <label class="btn secondary file-label">⬆️ Restaurar JSON<input type="file" accept=".json" onchange="restoreBackup(event)" hidden /></label>
       </div>
     </div>
@@ -628,7 +686,13 @@ function renderRoute() {
   }
 }
 
+document.getElementById('brand-home')?.addEventListener('click', () => { location.hash = '#/'; });
+document.getElementById('brand-home')?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') location.hash = '#/'; });
+document.getElementById('btn-brains')?.addEventListener('click', () => { location.hash = '#/loja'; });
 document.getElementById('btn-help')?.addEventListener('click', () => document.getElementById('modal-help')?.classList.remove('hidden'));
+document.getElementById('btn-close-help')?.addEventListener('click', () => document.getElementById('modal-help')?.classList.add('hidden'));
+document.getElementById('modal-help')?.addEventListener('click', e => { if (e.target.id === 'modal-help') e.target.classList.add('hidden'); });
+
 window.addEventListener('hashchange', renderRoute);
 window.addEventListener('beforeunload', saveState);
 updateTopStats();

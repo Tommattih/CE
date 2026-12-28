@@ -8,12 +8,14 @@
 </head>
 <body>
   <header class="topbar">
-    <a href="#/" class="brand" title="Voltar à Home">Central de Estudos <span>TJSP</span></a>
+    <div class="brand" id="brand-home" role="button" tabindex="0" title="Ir para a Home">
+      Central de Estudos <span>TJSP</span>
+    </div>
     <div class="stats">
       <span class="stat-pill" title="XP Total">⭐ <b id="stat-xp">0</b></span>
       <span class="stat-pill" title="Ofensiva (dias)">🔥 <b id="stat-streak">1</b></span>
-      <a href="#/loja" class="stat-pill stat-pointer" title="Ir para a Loja de Brains">🧠 <b id="stat-brains">0</b></a>
-      <button class="icon-btn" id="btn-help" title="Legenda dos emojis" aria-label="Legenda dos emojis">?</button>
+      <button type="button" class="stat-pill stat-brain" id="btn-brains" title="Loja de Brains">🧠 <b id="stat-brains">0</b></button>
+      <button type="button" class="icon-btn" id="btn-help" title="Legenda" aria-label="Legenda">?</button>
     </div>
   </header>
 
@@ -24,24 +26,24 @@
     <a href="#/trilha" data-nav="trilha" title="Trilha" aria-label="Trilha">🧭</a>
     <a href="#/decks" data-nav="decks" title="Decks" aria-label="Decks">🃏</a>
     <a href="#/perfil" data-nav="perfil" title="Perfil e Fases" aria-label="Perfil">👤</a>
-    <a href="#/resumo" data-nav="resumo" title="Resumo, Planilha e Backup" aria-label="Resumo">📊</a>
+    <a href="#/resumo" data-nav="resumo" title="Resumo e Backup" aria-label="Resumo">📊</a>
   </nav>
 
-  <!-- Modal Legenda -->
-  <div id="modal-help" class="modal hidden">
+  <div id="modal-help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="modal-card">
-      <h3>Legenda Rápida</h3>
+      <h3 id="help-title">Legenda Rápida</h3>
       <ul class="legend-list">
-        <li>🏠 Home / Matérias do Edital</li>
-        <li>🧭 Trilha vertical de estudos</li>
-        <li>🃏 Decks (Flip-cards de Lei Seca + Erros)</li>
-        <li>👤 Perfil (avatar, fases, TMPQ × Precisão, inventário)</li>
-        <li>📊 Resumo (exportar planilha + Backup/Restaurar JSON)</li>
-        <li>⚡ Ritmo / 🎯 Foco / 🏛️ Simulado (timer só roda aqui)</li>
-        <li>💬 Dúvida/Comentário (pausa o tempo)</li>
+        <li>🏠 Home e matérias do edital (clique no título acima faz o mesmo)</li>
+        <li>🧭 Trilha de estudos com progresso por matéria</li>
+        <li>🃏 Decks em cartas frente/verso (Lei Seca e Erros)</li>
+        <li>👤 Perfil (avatar, fases, TMPQ × Precisão, gráfico semanal e desempenho)</li>
+        <li>🧠 Loja de Brains (clique no contador rosa no topo)</li>
+        <li>📊 Resumo (relatório copiável + exportar/restaurar JSON)</li>
+        <li>⚡ Ritmo / 🎯 Foco / 🏛️ Simulado (o cronômetro só roda aqui)</li>
+        <li>💬 Dúvida (pausa o cronômetro e salva anotação)</li>
         <li>🖍️ Marca-texto persistente na Lei Seca</li>
       </ul>
-      <button class="btn primary" onclick="closeModal('modal-help')">Fechar</button>
+      <button type="button" class="btn primary" id="btn-close-help">Fechar</button>
     </div>
   </div>
 
