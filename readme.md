@@ -1,11 +1,11 @@
 # ⚖️ CE.app — Central de Estudos TJ-SP 2027
 
-[![Acessar Aplicação](https://img.shields.io/badge/Testar_Online-GitHub_Pages-38bdf8?style=for-the-badge&logo=github)](https://SEU-USUARIO.github.io/SEU-REPOSITORIO/)
+[![Acessar Aplicação](https://img.shields.io/badge/Testar_Online-GitHub_Pages-38bdf8?style=for-the-badge&logo=github)](https://tommattih.github.io/CE/)
 [![Edital TJ-SP](https://img.shields.io/badge/Foco-TJ--SP_Escrevente-22c55e?style=for-the-badge)](https://www.tjsp.jus.br/)
 
 Aplicação web estática (HTML, CSS e JavaScript puro) construída para organizar a preparação para o concurso de **Escrevente Técnico Judiciário do TJ-SP**, reunindo **bancos de questões**, **Lei Seca interativa**, **flashcards de estudo e erros**, **gamificação** e **persistência local via `localStorage`**.
 
-> 🔗 **Link para testar a página:** substitua `https://SEU-USUARIO.github.io/SEU-REPOSITORIO/` pela URL real do seu GitHub Pages.
+> 🔗 Link para testar, acessar CE em: [https://tommattih.github.io/CE/](https://tommattih.github.io/CE/)
 
 ---
 
@@ -69,16 +69,13 @@ CE.app/
 
 ---
 
-## 🚀 Como Publicar / Testar no GitHub Pages
+## 🛠️ Ajustes Recentes (UX, Navegação, Cronômetro e Lei Seca)
 
-1. Garanta que os arquivos **`REMOVER_*`** não sejam enviados para o repositório.
-2. Suba `index.html`, `style.css`, `app.js` e toda a pasta `data/` (incluindo `data/decks/`).
-3. No GitHub, acesse **Settings → Pages** e selecione a branch principal (`main`) e a pasta `/ (root)`.
-4. Abra o link gerado e, se quiser validar o carregamento, abra o DevTools (`F12` → **Console**) e execute:
-
-```js
-console.log(Object.keys(window.DECK_ROUTES || {}));
-console.log(window.getAllDeckRoutes().map(d => `${d.sigla}: ${d.cards.length}`));
-```
-
-> Saída esperada: `['cf', 'adm', 'dp', 'dpc', 'dpp']` sem erros `404` ou `ReferenceError`.
+| Área | O que mudou | Comportamento atual |
+| :--- | :--- | :--- |
+| **Marca & Home** | Título no topo alterado para **Central de Estudos TJSP** e transformado em link (`#/`) | Clicar no nome do app sempre retorna para a Home |
+| **Barra inferior & Brains** | Carrinho (`🛒`) substituído por **👤 Perfil** (`#/perfil`); contador de **🧠 Brains** no topo virou link para a Loja (`#/loja`) | Perfil centraliza nível, XP, ofensiva, inventário e desempenho por matéria; Loja fica acessível pelo contador de Brains e por atalho no Perfil |
+| **Resumo & Backup** | Botão `💾` removido do topo; exportar/restaurar `.json` consolidados em **📊 Resumo** (`#/resumo`) | Fluxo único de fim de sessão: copiar relatório para planilha + baixar/restaurar backup JSON |
+| **Cronômetro** | Deixou de iniciar ao entrar no módulo | Fica pausado na Home, Trilha, Decks, Perfil, Loja, Resumo e na aba **Teoria & Lei Seca**; roda apenas em **Ritmo**, **Foco** e **Simulado** (e pausa ao abrir dúvida/comentário) |
+| **Teoria & Lei Seca** | Adicionado suporte a `data.teoria` (texto ou lista), modo **Borracha** (`activeColor = ''`) e botão **🧹 Limpar grifos** | Permite apagar marcações linha a linha ou limpar todos os grifos do módulo atual de uma vez |
+| **Decks** | `renderDecks()` atualizado para exibir metadados extras das cartas | Renderiza ícones, palavras-chave (`chaves`/`palavrasChave`/`tags`), mnemônicos (`mnemonico`/`macete`) e pegadinhas (`pegadinha`/`armadilha`) quando presentes |
