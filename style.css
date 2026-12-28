@@ -26,11 +26,21 @@ body {
   backdrop-filter: blur(8px);
   border-bottom: 1px solid #334155;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 0 14px; z-index: 20;
+  padding: 0 14px; z-index: 20; gap: 8px;
 }
-.brand { font-weight: 800; font-size: 1.1rem; letter-spacing: 0.4px; }
+.brand {
+  font-weight: 800; font-size: 1rem; letter-spacing: 0.3px;
+  text-decoration: none; color: inherit; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
 .brand span { color: var(--accent); }
-.stats { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+.stats { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; flex-shrink: 0; }
+.stat-link {
+  text-decoration: none; color: var(--text);
+  background: var(--surface); border: 1px solid #334155;
+  border-radius: 10px; padding: 4px 8px; transition: border-color 0.12s;
+}
+.stat-link:hover { border-color: var(--accent); }
 .icon-btn {
   background: var(--surface); border: 1px solid #334155; color: var(--text);
   border-radius: 10px; padding: 4px 8px; cursor: pointer; font-size: 0.95rem;
@@ -58,6 +68,12 @@ h2 { font-size: 1.25rem; }
 }
 .tab-btn.active { background: var(--accent); color: #0f172a; font-weight: 700; border-color: var(--accent); }
 
+.theory-box {
+  background: var(--surface); border: 1px solid #334155; border-radius: var(--radius);
+  padding: 14px; margin-bottom: 12px; line-height: 1.55; font-size: 0.93rem;
+}
+.theory-box ul { margin: 8px 0 0 18px; display: grid; gap: 6px; }
+
 .lei-seca details {
   background: var(--surface); border: 1px solid #334155; border-radius: var(--radius);
   padding: 12px; margin-bottom: 10px;
@@ -69,6 +85,7 @@ h2 { font-size: 1.25rem; }
 .hl-red { background: #fca5a5; color: #1e293b; }
 .hl-green { background: #86efac; color: #1e293b; }
 .hl-clear { background: #475569; color: #f8fafc; }
+.hl-clear.active-eraser { outline: 2px solid var(--accent); }
 .law-line {
   padding: 8px 10px; border-radius: 8px; margin-top: 6px; cursor: pointer;
   background: var(--surface-2); line-height: 1.45; font-size: 0.92rem;
@@ -98,7 +115,8 @@ h2 { font-size: 1.25rem; }
 }
 
 .btn {
-  border: none; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-weight: 600; font-size: 0.85rem;
+  border: none; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-weight: 600;
+  font-size: 0.85rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
 }
 .btn.primary { background: var(--accent); color: #0f172a; }
 .btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid #475569; }
@@ -113,6 +131,13 @@ h2 { font-size: 1.25rem; }
 .flashcard.gold-border {
   border-color: var(--warn);
   box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+.deck-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.deck-icon { font-size: 1.25rem; }
+.deck-meta {
+  margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+  background: rgba(15, 23, 42, 0.65); border-left: 3px solid var(--accent);
+  font-size: 0.86rem; color: var(--text); display: grid; gap: 4px;
 }
 .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; font-weight: 700; display: inline-block; margin-right: 4px; }
 .badge-ultra { background: #f59e0b; color: #0f172a; }

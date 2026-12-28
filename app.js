@@ -1,4 +1,4 @@
-// app.js — CE.app TJ-SP 2027 (versão funcional, resiliente e integrada a data/decks/*.js)
+// app.js — Central de Estudos TJSP (CE.app)
 const STORAGE_KEY = 'ce_app_tjsp_2027_v1';
 
 const DEFAULT_STATE = {
@@ -93,10 +93,8 @@ function closeModal(id) {
   if (el) el.classList.add('hidden');
 }
 
-function startTimer(subject) {
-  timerSubject = subject || 'Geral';
-  if (timerInterval) clearInterval(timerInterval);
-  timerRunning = true;
+function ensureTimerLoop() {
+  if (timerInterval) return;
   timerInterval = setInterval(() => {
     if (timerRunning) {
       timerSeconds++;
@@ -110,8 +108,21 @@ function startTimer(subject) {
   }, 1000);
 }
 
-function pauseTimer() { timerRunning = false; }
-function resumeTimer() { timerRunning = true; }
+function startTimer(subject) {
+  timerSubject = subject || timerSubject || 'Geral';
+  timerRunning = true;
+  ensureTimerLoop();
+}
+
+function pauseTimer() {
+  timerRunning = false;
+  saveState();
+}
+
+function resumeTimer() {
+  timerRunning = true;
+  ensureTimerLoop();
+}
 
 function formatTime(sec) {
   const safe = Math.max(0, Number(sec) || 0);
@@ -162,7 +173,6 @@ function restoreBackup(event) {
       timerSeconds = Number(state.elapsedSeconds) || 0;
       saveState();
       renderRoute();
-      closeModal('modal-backup');
       alert('Backup restaurado com sucesso!');
     } catch {
       alert('Arquivo JSON inválido.');
@@ -252,7 +262,7 @@ function renderHome() {
   }).length;
 
   return `
-    <h2>Central de Estudos TJ-SP 2027</h2>
+    <h2>Central de Estudos TJSP</h2>
     <p class="muted">Escolha uma matéria, acesse os 3 modos de questões ou abra os decks de Lei Seca.</p>
     <div class="btn-row">
       <a class="btn primary" href="${escapeHtml(state.lastRoute || '#/portugues')}">▶️ Continuar</a>
@@ -290,8 +300,14 @@ function renderModule(route, data, activeTab = 'teoria') {
     `;
   }
   state.lastRoute = route;
+  timerSubject = data.title || route;
+
+  if (activeTab === 'teoria') {
+    pauseTimer();
+  } else {
+    startTimer(timerSubject);
+  }
   saveState();
-  startTimer(data.title || route);
 
   const ritmoCount = (data.ritmo || []).length;
   const focoCount = (data.foco || []).length;
@@ -299,7 +315,11 @@ function renderModule(route, data, activeTab = 'teoria') {
 
   return `
     <h2>${escapeHtml(data.emoji || '📘')} ${escapeHtml(data.title || route)}</h2>
-    <p class="muted">Cronômetro ativo: <b id="live-timer">${formatTime(timerSeconds)}</b> (pausa ao abrir dúvida/comentário)</p>
+    <p class="muted">
+      Cronômetro (${timerRunning ? 'ativo nas questões' : 'pausado na teoria'}):
+      <b id="live-timer">${formatTime(timerSeconds)}</b>
+      ${timerRunning ? ' • pausa ao abrir dúvida/comentário' : ' • inicia ao abrir Ritmo, Foco ou Simulado'}
+    </p>
     <div class="tabs">
       <button class="tab-btn ${activeTab === 'teoria' ? 'active' : ''}" onclick="switchTab('${route}', 'teoria')">📖 Teoria & Lei Seca</button>
       <button class="tab-btn ${activeTab === 'ritmo' ? 'active' : ''}" onclick="switchTab('${route}', 'ritmo')">⚡ Ritmo (${ritmoCount})</button>
@@ -307,7 +327,7 @@ function renderModule(route, data, activeTab = 'teoria') {
       <button class="tab-btn ${activeTab === 'simulado' ? 'active' : ''}" onclick="switchTab('${route}', 'simulado')">🏛️ Simulado (${simCount})</button>
     </div>
     <div id="module-body">
-      ${activeTab === 'teoria' ? renderTeoria(data) : ''}
+      ${activeTab === 'teoria' ? renderTeoria(route, data) : ''}
       ${activeTab === 'ritmo' ? renderQuestions(data.ritmo || [], 'ritmo', 2) : ''}
       ${activeTab === 'foco' ? renderQuestions(data.foco || [], 'foco', 5) : ''}
       ${activeTab === 'simulado' ? renderQuestions(data.simulado || [], 'simulado', 8) : ''}
@@ -321,31 +341,55 @@ function switchTab(route, tab) {
   if (app) app.innerHTML = renderModule(route, data, tab);
 }
 
-function renderTeoria(data) {
+function renderTeoria(route, data) {
   const lines = Array.isArray(data.leiSeca) ? data.leiSeca : [];
+  const theoryItems = Array.isArray(data.teoria) ? data.teoria : [];
+  const theoryText = typeof data.teoria === 'string' ? data.teoria : '';
+  const hasHighlights = lines.some((item, idx) => Boolean(state.highlights[item.id || `line-${idx}`]));
+
   return `
-    <div class="q-card">
+    <div class="theory-box">
       <h3>Micro-resumo</h3>
       <p class="muted">${escapeHtml(data.resumo || 'Em breve.')}</p>
+      ${theoryText ? `<p style="margin-top:8px">${escapeHtml(theoryText)}</p>` : ''}
+      ${theoryItems.length ? `<ul>${theoryItems.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul>` : ''}
+      ${!theoryText && !theoryItems.length ? `<p class="muted" style="margin-top:8px">Dica: use os flashcards de Lei Seca e as questões de Ritmo/Foco para fixar os pontos-chave deste módulo.</p>` : ''}
     </div>
     <div class="lei-seca">
       <details open>
         <summary>📜 Abrir Lei Seca (clique na linha para grifar)</summary>
         <div class="hl-toolbar">
-          <button class="hl-btn hl-yellow" onclick="activeColor='y'">Regra</button>
-          <button class="hl-btn hl-red" onclick="activeColor='r'">Pegadinha</button>
-          <button class="hl-btn hl-green" onclick="activeColor='g'">Prazo</button>
-          <button class="hl-btn hl-clear" onclick="activeColor=''">Limpar</button>
+          <button class="hl-btn hl-yellow" onclick="setHighlightTool('y')">Regra</button>
+          <button class="hl-btn hl-red" onclick="setHighlightTool('r')">Pegadinha</button>
+          <button class="hl-btn hl-green" onclick="setHighlightTool('g')">Prazo</button>
+          <button class="hl-btn hl-clear ${activeColor === '' ? 'active-eraser' : ''}" onclick="setHighlightTool('')">Borracha</button>
+          ${hasHighlights ? `<button class="btn secondary" onclick="clearModuleHighlights('${escapeHtml(route)}')">🧹 Limpar grifos</button>` : ''}
         </div>
         ${lines.map((item, idx) => {
           const id = item.id || `line-${idx}`;
           const c = state.highlights[id] || '';
           const cls = c ? `hl-${c}` : '';
           return `<div class="law-line ${cls}" onclick="toggleHighlight('${escapeHtml(id)}', this)">${escapeHtml(item.text || item)}</div>`;
-        }).join('')}
+        }).join('') || '<p class="muted" style="margin-top:8px">Sem trechos de Lei Seca cadastrados para este módulo.</p>'}
       </details>
     </div>
   `;
+}
+
+function setHighlightTool(color) {
+  activeColor = color;
+  renderRoute();
+}
+
+function clearModuleHighlights(route) {
+  const data = getDataForRoute(route);
+  const lines = Array.isArray(data?.leiSeca) ? data.leiSeca : [];
+  lines.forEach((item, idx) => {
+    const id = item.id || `line-${idx}`;
+    delete state.highlights[id];
+  });
+  saveState();
+  renderRoute();
 }
 
 function toggleHighlight(id, el) {
@@ -467,6 +511,12 @@ function renderTrilha() {
   `;
 }
 
+function formatDeckChips(val) {
+  if (!val) return '';
+  if (Array.isArray(val)) return val.join(' • ');
+  return String(val);
+}
+
 function renderDecks() {
   const errorCards = window.DATA_DECKS || [];
   const deckRoutes = getAllDecks();
@@ -488,28 +538,44 @@ function renderDecks() {
       <p class="muted">${errorCards.length} cartas de erro/recorrência (Armadilha = pegadinha | Magia = macete).</p>
       ${errorCards.map(c => `
         <div class="flashcard ${hasGold ? 'gold-border' : ''}">
-          <div style="margin-bottom:6px">
+          <div class="deck-head">
+            <span class="deck-icon">${escapeHtml(c.icone || (c.tipo === 'Armadilha' ? '🪤' : '✨'))}</span>
             <span class="badge ${c.raridade === 'Ultra Rara' ? 'badge-ultra' : 'badge-rara'}">${escapeHtml(c.raridade)}</span>
             <span class="badge ${c.tipo === 'Armadilha' ? 'badge-armadilha' : 'badge-magia'}">${escapeHtml(c.tipo)}</span>
             <span class="muted">${escapeHtml(c.id)} • ${escapeHtml(c.materia)}</span>
           </div>
           <strong>${escapeHtml(c.titulo)}</strong>
-          <p class="muted" style="margin-top:4px">${escapeHtml(c.regra)}</p>
+          <div class="deck-meta">
+            <div><b>Regra:</b> ${escapeHtml(c.regra)}</div>
+            ${c.chaves ? `<div><b>🔑 Chaves:</b> ${escapeHtml(formatDeckChips(c.chaves))}</div>` : ''}
+            ${c.mnemonico ? `<div><b>🧠 Mnemônico:</b> ${escapeHtml(c.mnemonico)}</div>` : ''}
+          </div>
         </div>
       `).join('')}
     ` : `
       <p class="muted"><b>${escapeHtml(activeDeck?.nome || '')}</b> — ${escapeHtml(activeDeck?.leiMae || '')}</p>
-      ${cardsToShow.map(c => `
-        <div class="flashcard ${hasGold ? 'gold-border' : ''}">
-          <div style="margin-bottom:6px">
-            <span class="badge badge-rara">${escapeHtml(c.relevancia || 'Alta')}</span>
-            <strong>${escapeHtml(c.artigo || '')}</strong>
+      ${cardsToShow.map(c => {
+        const chaves = c.chaves || c.palavrasChave || c.tags;
+        const mnemonico = c.mnemonico || c.macete;
+        const pegadinha = c.pegadinha || c.armadilha;
+        return `
+          <div class="flashcard ${hasGold ? 'gold-border' : ''}">
+            <div class="deck-head">
+              <span class="deck-icon">${escapeHtml(c.icone || '📜')}</span>
+              <span class="badge badge-rara">${escapeHtml(c.relevancia || 'Alta')}</span>
+              <strong>${escapeHtml(c.artigo || '')}</strong>
+            </div>
+            <p style="margin:6px 0">${escapeHtml(c.leiSeca || '')}</p>
+            <div class="deck-meta">
+              <div><b>Regra:</b> ${escapeHtml(c.regra || '')}</div>
+              ${c.exemplo ? `<div><b>Exemplo:</b> ${escapeHtml(c.exemplo)}</div>` : ''}
+              ${chaves ? `<div><b>🔑 Chaves:</b> ${escapeHtml(formatDeckChips(chaves))}</div>` : ''}
+              ${mnemonico ? `<div><b>🧠 Mnemônico:</b> ${escapeHtml(mnemonico)}</div>` : ''}
+              ${pegadinha ? `<div><b>🪤 Pegadinha:</b> ${escapeHtml(pegadinha)}</div>` : ''}
+            </div>
           </div>
-          <p style="margin:6px 0">${escapeHtml(c.leiSeca || '')}</p>
-          <p class="muted"><b>Regra:</b> ${escapeHtml(c.regra || '')}</p>
-          ${c.exemplo ? `<p class="muted"><b>Exemplo:</b> ${escapeHtml(c.exemplo)}</p>` : ''}
-        </div>
-      `).join('') || '<p class="muted">Nenhuma carta neste deck.</p>'}
+        `;
+      }).join('') || '<p class="muted">Nenhuma carta neste deck.</p>'}
     `}
   `;
 }
@@ -519,10 +585,40 @@ function setDeckFilter(key) {
   renderRoute();
 }
 
+function renderPerfil() {
+  const totalAnswered = Object.keys(state.answers).length;
+  const totalCorrect = Object.entries(state.answers).filter(([id, val]) => {
+    const q = findQuestionById(id);
+    return q && val === q.correta;
+  }).length;
+  const accPct = totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+  const level = Math.floor((state.xp || 0) / 100) + 1;
+
+  return `
+    <h2>👤 Perfil & Detalhes</h2>
+    <div class="q-card">
+      <p><b>Nível:</b> ${level} • <b>XP:</b> ${state.xp} • <b>Ofensiva:</b> 🔥 ${state.streak} dia(s)</p>
+      <p style="margin-top:6px"><b>Saldo de Brains:</b> 🧠 ${state.brains} <a class="btn secondary" style="margin-left:8px" href="#/loja">🛒 Abrir Loja</a></p>
+      <p style="margin-top:6px"><b>Precisão mapeada:</b> ${totalCorrect}/${totalAnswered} (${accPct}%) • <b>Tempo total:</b> <span id="live-timer">${formatTime(timerSeconds)}</span></p>
+    </div>
+    <h3>Inventário</h3>
+    <div class="q-card">
+      ${state.inventory.length ? `<ul>${state.inventory.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : '<p class="muted">Nenhum item comprado ainda. Use seus 🧠 Brains na Loja.</p>'}
+    </div>
+    <h3>Desempenho por Matéria</h3>
+    <div class="grid">
+      ${MODULES.map(m => {
+        const st = getModuleStats(getDataForRoute(m.path));
+        return `<a class="card" href="${m.path}"><strong>${m.emoji} ${escapeHtml(m.title)}</strong><div class="sub">${st.correct}/${st.total} acertos • ${st.answered}/${st.total} feitas</div></a>`;
+      }).join('')}
+    </div>
+  `;
+}
+
 function renderLoja() {
   return `
     <h2>🛒 Loja de 🧠 Brains</h2>
-    <p class="muted">Saldo atual: <b>${state.brains} 🧠</b></p>
+    <p class="muted">Saldo atual: <b>${state.brains} 🧠</b> • <a href="#/perfil">Voltar ao Perfil</a></p>
     <div class="grid">
       ${SHOP_ITEMS.map(it => {
         const owned = state.inventory.includes(it.id);
@@ -538,8 +634,6 @@ function renderLoja() {
         `;
       }).join('')}
     </div>
-    <h3 style="margin-top:16px">Inventário</h3>
-    <p class="muted">${state.inventory.length ? escapeHtml(state.inventory.join(', ')) : 'Nenhum item comprado ainda.'}</p>
   `;
 }
 
@@ -557,11 +651,19 @@ function renderResumo() {
   const err = total - ok;
   const pct = total ? Math.round((ok / total) * 100) : 0;
   return `
-    <h2>📊 Resumo & Exportação</h2>
+    <h2>📊 Resumo, Planilha & Backup</h2>
     <div class="q-card">
       <p><b>Respondidas:</b> ${total} | <b>Acertos:</b> ${ok} | <b>Erros:</b> ${err} (${pct}%)</p>
       <p><b>XP:</b> ${state.xp} | <b>Brains:</b> ${state.brains} 🧠 | <b>Tempo:</b> <span id="live-timer">${formatTime(timerSeconds)}</span></p>
-      <button class="btn primary" style="margin-top:8px" onclick="copyReport()">📋 Copiar Relatório para Planilha</button>
+      <div class="btn-row">
+        <button class="btn primary" onclick="copyReport()">📋 Copiar Relatório para Planilha</button>
+        <button class="btn secondary" onclick="downloadBackup()">⬇️ Baixar Backup JSON</button>
+        <label class="btn secondary file-label">
+          ⬆️ Restaurar JSON
+          <input type="file" id="input-restore" accept=".json" onchange="restoreBackup(event)" hidden />
+        </label>
+      </div>
+      <p class="muted">Use o JSON no fim da sessão para preservar respostas, grifos, anotações e inventário.</p>
     </div>
     <h3>Histórico</h3>
     ${state.sessions.slice(-15).reverse().map(s => `
@@ -588,18 +690,26 @@ function renderRoute() {
   if (!app) return;
   document.querySelectorAll('.bottom-nav a').forEach(a => a.classList.remove('active'));
   if (route === '#/' || route === '') {
+    pauseTimer();
     document.querySelector('[data-nav="home"]')?.classList.add('active');
     app.innerHTML = renderHome();
   } else if (route === '#/trilha') {
+    pauseTimer();
     document.querySelector('[data-nav="trilha"]')?.classList.add('active');
     app.innerHTML = renderTrilha();
   } else if (route === '#/decks') {
+    pauseTimer();
     document.querySelector('[data-nav="decks"]')?.classList.add('active');
     app.innerHTML = renderDecks();
+  } else if (route === '#/perfil') {
+    pauseTimer();
+    document.querySelector('[data-nav="perfil"]')?.classList.add('active');
+    app.innerHTML = renderPerfil();
   } else if (route === '#/loja') {
-    document.querySelector('[data-nav="loja"]')?.classList.add('active');
+    pauseTimer();
     app.innerHTML = renderLoja();
   } else if (route === '#/resumo') {
+    pauseTimer();
     document.querySelector('[data-nav="resumo"]')?.classList.add('active');
     app.innerHTML = renderResumo();
   } else {
@@ -608,7 +718,6 @@ function renderRoute() {
 }
 
 document.getElementById('btn-help')?.addEventListener('click', () => document.getElementById('modal-help')?.classList.remove('hidden'));
-document.getElementById('btn-backup')?.addEventListener('click', () => document.getElementById('modal-backup')?.classList.remove('hidden'));
 window.addEventListener('hashchange', renderRoute);
 window.addEventListener('beforeunload', saveState);
 syncStreakOnLoad();

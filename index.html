@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CE.app — Central de Estudos TJ-SP 2027</title>
+  <title>Central de Estudos TJSP — CE.app</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">CE<span>.app</span></div>
+    <a href="#/" class="brand" title="Voltar à Home">Central de Estudos <span>TJSP</span></a>
     <div class="stats">
       <span title="XP Total">⭐ <b id="stat-xp">0</b></span>
       <span title="Ofensiva (dias)">🔥 <b id="stat-streak">1</b></span>
-      <span title="Brains (moeda interna)">🧠 <b id="stat-brains">0</b></span>
+      <a href="#/loja" class="stat-link" title="Ir para a Loja de Brains">🧠 <b id="stat-brains">0</b></a>
       <button class="icon-btn" id="btn-help" title="Legenda dos emojis" aria-label="Legenda dos emojis">❓</button>
-      <button class="icon-btn" id="btn-backup" title="Backup / Restaurar JSON" aria-label="Backup JSON">💾</button>
     </div>
   </header>
 
@@ -24,8 +23,8 @@
     <a href="#/" data-nav="home" title="Home" aria-label="Home">🏠</a>
     <a href="#/trilha" data-nav="trilha" title="Trilha" aria-label="Trilha">🧭</a>
     <a href="#/decks" data-nav="decks" title="Decks" aria-label="Decks">🃏</a>
-    <a href="#/loja" data-nav="loja" title="Loja de Brains" aria-label="Loja">🛒</a>
-    <a href="#/resumo" data-nav="resumo" title="Resumo e Exportação" aria-label="Resumo">📊</a>
+    <a href="#/perfil" data-nav="perfil" title="Perfil e Detalhes" aria-label="Perfil">👤</a>
+    <a href="#/resumo" data-nav="resumo" title="Resumo, Planilha e Backup" aria-label="Resumo">📊</a>
   </nav>
 
   <!-- Modal Legenda -->
@@ -36,8 +35,8 @@
         <li>🏠 Home / Matérias do Edital</li>
         <li>🧭 Trilha vertical de estudos</li>
         <li>🃏 Decks (Flashcards + Deck de Erros)</li>
-        <li>🛒 Loja de recompensas (🧠 Brains)</li>
-        <li>📊 Resumo / Exportar para Planilha</li>
+        <li>👤 Perfil (estatísticas, inventário e atalho à Loja)</li>
+        <li>📊 Resumo (exportar planilha + Backup/Restaurar JSON)</li>
         <li>⚡ Ritmo (2 alternativas — timing)</li>
         <li>🎯 Foco (5 alternativas enxutas)</li>
         <li>🏛️ Simulado VUNESP (pausa a cada 5)</li>
@@ -45,22 +44,6 @@
         <li>🖍️ Marca-texto persistente na Lei Seca</li>
       </ul>
       <button class="btn primary" onclick="closeModal('modal-help')">Fechar</button>
-    </div>
-  </div>
-
-  <!-- Modal Backup -->
-  <div id="modal-backup" class="modal hidden">
-    <div class="modal-card">
-      <h3>💾 Backup &amp; Restauração</h3>
-      <p class="muted">Salve seu progresso (XP, Brains, respostas, comentários e marca-texto da Lei Seca).</p>
-      <div class="btn-row">
-        <button class="btn primary" onclick="downloadBackup()">⬇️ Baixar JSON</button>
-        <label class="btn secondary file-label">
-          ⬆️ Restaurar JSON
-          <input type="file" id="input-restore" accept=".json" onchange="restoreBackup(event)" hidden />
-        </label>
-      </div>
-      <button class="btn ghost" onclick="closeModal('modal-backup')">Fechar</button>
     </div>
   </div>
 
