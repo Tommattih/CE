@@ -3,14 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Central de Estudos TJSP — CE.app</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>Central de Estudos — CE.app</title>
+  <meta name="theme-color" content="#0b1426" />
+  <link rel="icon" type="image/jpeg" href="assets/brand/favicon.jpg" />
+  <link rel="apple-touch-icon" href="assets/brand/icon-512.jpg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="src/style.css?v=5" />
+  <link rel="stylesheet" href="src/caderno-erros.css?v=5" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand" id="brand-home" role="button" tabindex="0" title="Ir para a Home">
-      Central de Estudos <span>TJSP</span>
-    </div>
+    <h1 style="margin:0;line-height:0;">
+      <button type="button" id="brand-home" class="brand-home" aria-label="Central de Estudos — Início" style="background:transparent;border:0;padding:2px 4px;cursor:pointer;display:inline-flex;align-items:center;">
+        <img src="assets/brand/logo-header.jpg" alt="Central de Estudos" style="height:36px;width:auto;display:block;border-radius:6px;" />
+      </button>
+    </h1>
     <div class="stats">
       <span class="stat-pill" title="XP Total">⭐ <b id="stat-xp">0</b></span>
       <span class="stat-pill" title="Ofensiva (dias)">🔥 <b id="stat-streak">1</b></span>
@@ -25,6 +32,7 @@
     <a href="#/" data-nav="home" title="Home" aria-label="Home">🏠</a>
     <a href="#/trilha" data-nav="trilha" title="Trilha" aria-label="Trilha">🧭</a>
     <a href="#/decks" data-nav="decks" title="Decks" aria-label="Decks">🃏</a>
+    <a href="#/erros" data-nav="erros" title="Caderno de Erros" aria-label="Caderno de Erros">📕</a>
     <a href="#/perfil" data-nav="perfil" title="Perfil e Fases" aria-label="Perfil">👤</a>
     <a href="#/resumo" data-nav="resumo" title="Resumo e Backup" aria-label="Resumo">📊</a>
   </nav>
@@ -33,15 +41,16 @@
     <div class="modal-card">
       <h3 id="help-title">Legenda Rápida</h3>
       <ul class="legend-list">
-        <li>🏠 Home e matérias do edital (clique no título acima faz o mesmo)</li>
+        <li>🏠 Home com gráfico aranha geral e matérias do edital</li>
         <li>🧭 Trilha de estudos com progresso por matéria</li>
-        <li>🃏 Decks em cartas frente/verso (Lei Seca, Regra, Exemplo e Gatilhos)</li>
-        <li>👤 Perfil (avatar sincronizado com a fase, TMPQ × Precisão, gráfico semanal e desempenho)</li>
+        <li>🃏 Decks em cartas frente/verso (incluindo NOV — Últimas Mudanças na Lei)</li>
+        <li>📕 Caderno de Erros interativo (3 variações por erro + atalho por matéria)</li>
+        <li>👤 Perfil (avatar sincronizado com a fase, TMPQ × Precisão e desempenho)</li>
         <li>🧠 Loja de Brains (clique no contador rosa no topo)</li>
         <li>📊 Resumo (relatório copiável + exportar/restaurar JSON)</li>
         <li>⚡ Ritmo / 🎯 Foco / 🏛️ Simulado (o cronômetro só roda aqui)</li>
         <li>💬 Dúvida (pausa o cronômetro e salva anotação)</li>
-        <li>🖍️ Marca-texto persistente na Lei Seca</li>
+        <li>🖍️ Marca-texto persistente na Lei Seca (com trava de leitura)</li>
       </ul>
       <button type="button" class="btn primary" id="btn-close-help">Fechar</button>
     </div>
@@ -49,6 +58,7 @@
 
   <!-- 1. Bancos de questões -->
   <script src="data/portugues.js"></script>
+  <script src="data/portugues_teoria_complemento.js"></script>
   <script src="data/raciocinio-logico.js"></script>
   <script src="data/informatica.js"></script>
   <script src="data/direito-cf.js"></script>
@@ -63,11 +73,14 @@
   <script src="data/decks/dp.js"></script>
   <script src="data/decks/dpc.js"></script>
   <script src="data/decks/dpp.js"></script>
+  <script src="data/decks/mudancas.js"></script>
 
-  <!-- 3. Agregador de decks e cartas de erro -->
+  <!-- 3. Agregador de decks e Caderno de Erros -->
   <script src="data/decks.js"></script>
+  <script src="data/caderno-erros-data.js?v=5"></script>
+  <script src="src/caderno-erros-module.js?v=5"></script>
 
   <!-- 4. Aplicação principal -->
-  <script src="app.js"></script>
+  <script src="src/app.js?v=5"></script>
 </body>
 </html>

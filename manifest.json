@@ -1,0 +1,17 @@
+{
+  "name": "Central de Estudos — CE.app",
+  "short_name": "CE.app",
+  "description": "Caderno portátil de estudos para concursos e provas.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1426",
+  "theme_color": "#0b1426",
+  "icons": [
+    {
+      "src": "assets/brand/icon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
